@@ -1,0 +1,446 @@
+/* NOVA OS — GTK4 CSS Theme
+ * Design System: NOVA OS Visual Identity
+ * Background: #0D0D10 | Primary: #7F77DD | Secondary: #1D9E75
+ * Warning: #EF9F27 | Text: #E8E6DE | Cards: #14141A
+ */
+
+/* ── Global ── */
+@define-color nova_bg #0D0D10;
+@define-color nova_bg_alt #0F0F14;
+@define-color nova_card #14141A;
+@define-color nova_card_alt #1A1A22;
+@define-color nova_primary #7F77DD;
+@define-color nova_primary_dim #6B63C9;
+@define-color nova_secondary #1D9E75;
+@define-color nova_warning #EF9F27;
+@define-color nova_danger #E24B4A;
+@define-color nova_text #E8E6DE;
+@define-color nova_text_secondary #6B6960;
+@define-color nova_border rgba(127, 119, 221, 0.15);
+@define-color nova_border_bright rgba(127, 119, 221, 0.25);
+@define-color nova_glow rgba(127, 119, 221, 0.08);
+
+/* ── Base Window ── */
+window {
+    background-color: @nova_bg;
+    color: @nova_text;
+    font-family: "Inter", "Geist", "Sans", sans-serif;
+    font-size: 14px;
+}
+
+window.nova-palette {
+    background: rgba(13, 13, 16, 0.96);
+    border-radius: 20px;
+    border: 1px solid @nova_border_bright;
+    box-shadow: 0 32px 80px rgba(0, 0, 0, 0.6);
+}
+
+window.nova-sidebar {
+    background-color: @nova_bg_alt;
+    border-right: 1px solid rgba(127, 119, 221, 0.10);
+}
+
+/* ── Typography ── */
+.nova-mono {
+    font-family: "JetBrains Mono", "Monospace", monospace;
+}
+
+.nova-display {
+    font-family: "Inter", "Geist", "Sans", sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+}
+
+.nova-label-muted {
+    color: @nova_text_secondary;
+    font-size: 12px;
+}
+
+.nova-label-tiny {
+    color: @nova_text_secondary;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+}
+
+/* ── Input / Entry ── */
+entry.nova-entry {
+    background: transparent;
+    border: none;
+    color: @nova_text;
+    font-size: 20px;
+    font-family: "Inter", "Geist", sans-serif;
+    caret-color: @nova_primary;
+    padding: 8px 4px;
+}
+
+entry.nova-entry:focus {
+    outline: none;
+    box-shadow: none;
+}
+
+entry.nova-entry::placeholder {
+    color: @nova_text_secondary;
+}
+
+/* ── Buttons ── */
+button.nova-button {
+    background-color: @nova_card;
+    color: @nova_text;
+    border: 1px solid @nova_border;
+    border-radius: 10px;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-family: "Inter", "Geist", sans-serif;
+    transition: all 0.15s ease;
+}
+
+button.nova-button:hover {
+    background-color: @nova_card_alt;
+    border-color: @nova_border_bright;
+}
+
+button.nova-button:active {
+    background-color: rgba(127, 119, 221, 0.15);
+}
+
+button.nova-button-primary {
+    background-color: @nova_primary;
+    color: #0D0D10;
+    border-color: @nova_primary;
+}
+
+button.nova-button-primary:hover {
+    background-color: @nova_primary_dim;
+}
+
+button.nova-button-ghost {
+    background-color: transparent;
+    border-color: rgba(127, 119, 221, 0.20);
+    color: @nova_primary;
+}
+
+button.nova-button-ghost:hover {
+    background-color: @nova_glow;
+}
+
+button.nova-button-danger {
+    background-color: @nova_danger;
+    color: #FFFFFF;
+    border-color: @nova_danger;
+}
+
+button.nova-button-danger:hover {
+    background-color: #C43D3C;
+}
+
+/* ── Cards ── */
+.nova-card {
+    background-color: @nova_card;
+    border-radius: 12px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    padding: 14px;
+}
+
+.nova-card-hover:hover {
+    background-color: @nova_card_alt;
+}
+
+.nova-card-violet {
+    border-left: 3px solid @nova_primary;
+}
+
+.nova-card-teal {
+    border-left: 3px solid @nova_secondary;
+}
+
+.nova-card-amber {
+    border-left: 3px solid @nova_warning;
+}
+
+.nova-card-suggestion {
+    background-color: @nova_glow;
+    border: 1px solid rgba(127, 119, 221, 0.20);
+}
+
+/* ── Status Dots ── */
+.nova-dot {
+    color: @nova_primary;
+    font-size: 12px;
+}
+
+.nova-dot-thinking {
+    color: @nova_warning;
+}
+
+.nova-dot-active {
+    color: @nova_secondary;
+}
+
+.nova-dot-danger {
+    color: @nova_danger;
+}
+
+/* ── Command Palette Specifics ── */
+.nova-input-row {
+    padding: 16px 20px;
+}
+
+.nova-results {
+    padding: 0 20px 16px;
+    border-top: 1px solid @nova_border;
+}
+
+.nova-response {
+    color: #D3D1C7;
+    font-size: 15px;
+    font-family: "JetBrains Mono", monospace;
+    padding-top: 12px;
+    line-height: 1.6;
+}
+
+.nova-action {
+    color: @nova_primary;
+    font-size: 12px;
+    font-family: "JetBrains Mono", monospace;
+    padding-top: 4px;
+}
+
+.nova-suggestion-chip {
+    background-color: transparent;
+    border: 1px solid rgba(127, 119, 221, 0.20);
+    color: @nova_primary;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 13px;
+    margin: 4px 4px 4px 0;
+}
+
+.nova-suggestion-chip:hover {
+    background-color: @nova_glow;
+}
+
+.nova-confirmation {
+    border: 1px solid rgba(226, 75, 74, 0.30);
+    border-radius: 12px;
+    padding: 14px;
+    background-color: rgba(226, 75, 74, 0.05);
+}
+
+/* ── Sidebar Specifics ── */
+.nova-sidebar-header {
+    padding: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.nova-sidebar-section {
+    padding: 12px 16px;
+}
+
+.nova-sidebar-section-title {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.15em;
+    color: @nova_text_secondary;
+    margin-bottom: 8px;
+}
+
+.nova-context-card {
+    background-color: @nova_card;
+    border-radius: 12px;
+    padding: 12px;
+    border-left: 3px solid @nova_secondary;
+}
+
+.nova-progress-step {
+    font-size: 12px;
+    font-family: "JetBrains Mono", monospace;
+    color: @nova_text_secondary;
+}
+
+.nova-progress-step-done {
+    color: @nova_secondary;
+}
+
+.nova-progress-step-active {
+    color: @nova_primary;
+}
+
+.nova-action-item {
+    font-size: 12px;
+    padding: 6px 0;
+    border-left: 2px solid transparent;
+    padding-left: 8px;
+}
+
+.nova-action-item-done {
+    border-left-color: @nova_secondary;
+    color: @nova_text;
+}
+
+.nova-action-item-pending {
+    border-left-color: @nova_warning;
+    color: @nova_text;
+}
+
+.nova-action-item-in-progress {
+    border-left-color: @nova_primary;
+    color: @nova_text;
+}
+
+.nova-memory-card {
+    background-color: @nova_card;
+    border-radius: 8px;
+    padding: 10px;
+    border-left: 2px solid @nova_primary;
+    margin-bottom: 8px;
+}
+
+.nova-suggestion-bottom {
+    background-color: @nova_glow;
+    border: 1px solid rgba(127, 119, 221, 0.20);
+    border-radius: 12px;
+    padding: 12px;
+    margin: 12px 16px;
+}
+
+/* ── Activity Feed ── */
+.nova-activity-item {
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+}
+
+.nova-activity-timestamp {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 10px;
+    color: @nova_text_secondary;
+}
+
+.nova-activity-action {
+    font-size: 13px;
+    color: @nova_text;
+}
+
+.nova-activity-detail {
+    font-size: 11px;
+    color: @nova_text_secondary;
+    font-family: "JetBrains Mono", monospace;
+}
+
+/* ── Workspace Manager ── */
+.nova-workspace-dot {
+    min-width: 8px;
+    min-height: 8px;
+    border-radius: 50%;
+    background-color: rgba(255, 255, 255, 0.15);
+    margin: 0 4px;
+}
+
+.nova-workspace-dot-active {
+    background-color: @nova_primary;
+    min-width: 20px;
+    border-radius: 4px;
+}
+
+.nova-workspace-bar {
+    background-color: @nova_bg;
+    border-top: 1px solid rgba(255, 255, 255, 0.04);
+    padding: 8px 16px;
+}
+
+.nova-status-text {
+    font-family: "JetBrains Mono", monospace;
+    font-size: 11px;
+    color: @nova_text_secondary;
+}
+
+/* ── Bottom Bar Input ── */
+.nova-bottom-input {
+    background-color: @nova_card;
+    border-radius: 999px;
+    border: 1px solid @nova_border;
+    padding: 8px 16px;
+    color: @nova_text;
+    font-size: 14px;
+    min-width: 400px;
+}
+
+.nova-bottom-input:focus {
+    border-color: @nova_primary;
+    box-shadow: 0 0 12px rgba(127, 119, 221, 0.15);
+}
+
+/* ── Animations ── */
+@keyframes nova-pulse {
+    0%   { opacity: 1; }
+    50%  { opacity: 0.4; }
+    100% { opacity: 1; }
+}
+
+.nova-pulse {
+    animation: nova-pulse 2s ease-in-out infinite;
+}
+
+@keyframes nova-glow-pulse {
+    0%   { box-shadow: 0 0 4px rgba(127, 119, 221, 0.1); }
+    50%  { box-shadow: 0 0 16px rgba(127, 119, 221, 0.25); }
+    100% { box-shadow: 0 0 4px rgba(127, 119, 221, 0.1); }
+}
+
+.nova-glow-pulse {
+    animation: nova-glow-pulse 3s ease-in-out infinite;
+}
+
+/* ── Scrollbars ── */
+scrollbar {
+    background-color: transparent;
+}
+
+scrollbar slider {
+    background-color: rgba(255, 255, 255, 0.08);
+    border-radius: 4px;
+    min-width: 6px;
+}
+
+scrollbar slider:hover {
+    background-color: rgba(255, 255, 255, 0.15);
+}
+
+/* ── Lists ── */
+listview row {
+    background-color: transparent;
+    padding: 6px 12px;
+}
+
+listview row:hover {
+    background-color: rgba(255, 255, 255, 0.03);
+}
+
+listview row:selected {
+    background-color: rgba(127, 119, 221, 0.10);
+}
+
+/* ── Separator ── */
+separator {
+    background-color: rgba(255, 255, 255, 0.04);
+    min-height: 1px;
+}
+
+/* ── Links ── */
+link {
+    color: @nova_primary;
+}
+
+link:hover {
+    color: @nova_primary_dim;
+}
+
+/* ── Tooltips ── */
+tooltip {
+    background-color: @nova_card_alt;
+    color: @nova_text;
+    border: 1px solid @nova_border;
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+}

@@ -1,0 +1,18 @@
+[Unit]
+Description=NOVA Intelligence Core
+After=network.target ollama.service
+Wants=ollama.service
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/opt/nova
+ExecStart=/opt/nova/venv/bin/python -m nova_core.main
+Restart=always
+RestartSec=3
+Environment=PYTHONPATH=/opt/nova/src
+Environment=NOVA_HOME=/home/%i/.nova
+Environment=OLLAMA_HOST=http://localhost:11434
+
+[Install]
+WantedBy=multi-user.target

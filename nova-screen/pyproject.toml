@@ -1,0 +1,40 @@
+[project]
+name = "nova-screen"
+version = "0.1.0"
+description = "NOVA OS Screen Perception Service — captures screen and analyzes vision"
+readme = "README.md"
+requires-python = ">=3.12"
+license = {text = "MIT"}
+authors = [
+    {name = "Arrnaya", email = "arun@arrnaya.com"}
+]
+keywords = ["nova", "os", "screen", "vision", "ai"]
+
+[project.dependencies]
+httpx = ">=0.27.0"
+Pillow = ">=10.0.0"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
+    "ruff>=0.4.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nova_screen"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "N", "D"]
+ignore = ["D104", "D107"]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["src"]

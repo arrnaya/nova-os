@@ -1,0 +1,47 @@
+# NOVA OS — Main Configuration File
+# Path: ~/.config/nova/nova.toml or /opt/nova/config/nova.toml
+
+[core]
+port = 8765
+debug = false
+log_level = "INFO"
+
+[models]
+primary = "nova-brain"          # Local 70B
+fast = "llama3.2:3b-instruct-q8_0"
+code = "qwen2.5-coder:32b-instruct-q4_K_M"
+vision = "llava:34b-v1.6-q4_K_M"
+embeddings = "nomic-embed-text"
+cloud = "claude-sonnet-4-6"        # Anthropic API
+
+[routing]
+prefer_local = true             # Use local model when possible
+cloud_threshold = "complex"     # When to use cloud: complex | always | never
+require_internet_for_cloud = true
+
+[voice]
+wake_words = ["hey nova", "nova"]
+stt_model = "large-v3"
+tts_voice = "af_nova"
+tts_speed = 1.0
+mic_device = "default"
+
+[screen]
+capture_interval = 3            # seconds
+enable_vision = true
+store_screenshots = false       # Privacy: don't store raw screenshots
+
+[privacy]
+local_only = true               # Never send data to cloud by default
+allowed_cloud_data = []         # Data types user has consented to share
+encrypt_context_store = true
+audit_all_actions = true
+
+[anthropic]
+api_key = ""                    # Set via ANTHROPIC_API_KEY env var
+model = "claude-sonnet-4-6"
+
+[paths]
+nova_home = "~/.nova"
+models_dir = "/opt/nova/models"
+log_dir = "~/.nova/logs"

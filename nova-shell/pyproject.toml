@@ -1,0 +1,53 @@
+[project]
+name = "nova-shell"
+version = "0.1.0"
+description = "NOVA OS UI Layer — GTK4/Adwaita shell for the AI-native operating system"
+authors = [{name = "Arrnaya", email = "arrnaya@example.com"}]
+readme = "README.md"
+requires-python = ">=3.12"
+license = {text = "MIT"}
+keywords = ["nova", "ai", "os", "gtk", "shell", "wayland"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: End Users/Desktop",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Environment :: X11 Applications :: GTK",
+    "Topic :: Desktop Environment",
+]
+
+dependencies = [
+    "PyGObject>=3.48",
+    "httpx>=0.27",
+    "pydantic>=2.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "mypy>=1.10",
+    "ruff>=0.4",
+]
+
+[project.scripts]
+nova-shell = "nova_shell.main:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nova_shell"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.mypy]
+python_version = "3.12"
+warn_return_any = true
+warn_unused_ignores = true
+strict = true

@@ -1,0 +1,19 @@
+[Unit]
+Description=NOVA Voice Pipeline
+After=network.target nova-core.service
+Wants=nova-core.service
+
+[Service]
+Type=simple
+User=%i
+WorkingDirectory=/opt/nova
+ExecStart=/opt/nova/venv/bin/python -m nova_voice.main
+Restart=always
+RestartSec=5
+Environment=PYTHONPATH=/opt/nova/src
+Environment=NOVA_HOME=/home/%i/.nova
+Environment=PULSE_RUNTIME=/run/user/%U/pulse
+Environment=PIPEWIRE_RUNTIME_DIR=/run/user/%U/pipewire
+
+[Install]
+WantedBy=multi-user.target
