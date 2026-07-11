@@ -1,0 +1,18 @@
+# NOVA OS — Network Configuration (cloud-init v2)
+# Used when static IP assignment is required.
+# By default, DHCP is used (see autoinstall.yaml). Override this file
+# at ISO build time by passing --network-config to build-iso.py.
+
+network:
+  version: 2
+  ethernets:
+    all-en:
+      match:
+        name: "en*"
+      dhcp4: true
+      dhcp6: true
+    all-eth:
+      match:
+        name: "eth*"
+      dhcp4: true
+      dhcp6: true

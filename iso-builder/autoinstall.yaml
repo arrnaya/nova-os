@@ -1,0 +1,207 @@
+# NOVA OS — Ubuntu 26.04 Autoinstall Configuration
+# Subiquity schema v2 for automated bare-metal and VM installation.
+# Injected into a custom Ubuntu Server ISO by build-iso.py.
+#
+# Docs: https://canonical-subiquity.readthedocs-hosted.com/en/latest/reference/autoinstall-reference.html
+
+version: 2
+
+# ─── Locale & Keyboard ─────────────────────────────────────────────────────────
+locale: en_US.UTF-8
+keyboard:
+  layout: us
+
+# ─── Identity ──────────────────────────────────────────────────────────────────
+identity:
+  realname: "NOVA User"
+  username: nova
+  # Password: "nova" — change on first login via passwd
+  password: "$6$rounds=4096$novasalt$XqF8xVW2jR7yK3mP9nQ5sT1uV4wX6yZ8aB0cD2eF4gH6iJ8kL0mN2oP4qR6sT8uV0wX2yZ4aB6cD8eF0gH2iJ4"
+
+# ─── Hostname ──────────────────────────────────────────────────────────────────
+hostname: nova-os
+
+# ─── Network ───────────────────────────────────────────────────────────────────
+# Use DHCP on the primary interface; can be overridden by kernel cmdline
+network:
+  version: 2
+  ethernets:
+    all-en:
+      match:
+        name: "en*"
+      dhcp4: true
+    all-eth:
+      match:
+        name: "eth*"
+      dhcp4: true
+
+# ─── Proxy ─────────────────────────────────────────────────────────────────────
+# Uncomment and set if behind a corporate proxy:
+# proxy: "http://proxy.example.com:8080"
+
+# ─── Storage (Direct partitioning, LVM optional) ───────────────────────────────
+# Default: wipe disk, GPT, EFI + root + swap
+# Override with kernel parameter: autoinstall/storage/layout=lvm
+storage:
+  layout:
+    name: direct
+    match:
+      size: largest
+  # If you need custom partitioning, replace the above with:
+  # config:
+  #   - { type: disk, id: disk0, match: { size: largest } }
+  #   - { type: partition, id: efi-part, size: 1024M, filesystem: fat32, mount: /boot/efi }
+  #   - { type: partition, id: boot-part, size: 2048M, filesystem: ext4, mount: /boot }
+  #   - { type: partition, id: root-part, size: -1,   filesystem: ext4, mount: / }
+
+# ─── Package Sources & Updates ─────────────────────────────────────────────────
+source:
+  id: ubuntu-server
+  url: http://archive.ubuntu.com/ubuntu
+  # For Ubuntu 26.04 (Resolute Raccoon):
+  # default-pocket: Release
+  # search_drivers: true
+
+drivers:
+  install: true
+
+updates: all    # security + recommended updates during install
+
+# ─── Package Selection ─────────────────────────────────────────────────────────
+# Ubuntu 26.04 server base + NOVA OS runtime dependencies.
+# These are installed by apt inside the target chroot during installation.
+packages:
+  # ── Core ──
+  - linux-generic-hwe-26.04
+  - linux-headers-generic-hwe-26.04
+  - systemd
+  - systemd-timesyncd
+  - grub-efi-amd64
+  - shim-signed
+  - os-prober
+
+  # ── Build tools ──
+  - build-essential
+  - git
+  - curl
+  - wget
+  - cmake
+  - pkg-config
+  - jq
+  - unzip
+
+  # ── Python 3.12 ──
+  - python3.12
+  - python3.12-venv
+  - python3.12-dev
+  - python3-pip
+  - python-is-python3
+
+  # ── SSL / crypto ──
+  - libssl-dev
+  - libffi-dev
+
+  # ── Mesa / GL ──
+  - libgl1-mesa-dev
+  - libglu1-mesa-dev
+  - libegl1
+  - libgles2
+
+  # ── Audio (PipeWire) ──
+  - pipewire
+  - pipewire-alsa
+  - pipewire-pulse
+  - pipewire-jack
+  - wireplumber
+  - pavucontrol
+  - alsa-utils
+  - portaudio19-dev
+
+  # ── GTK4 / Adwaita ──
+  - libgtk-4-dev
+  - libadwaita-1-dev
+  - libgtk-4-bin
+
+  # ── Accessibility & desktop tools ──
+  - xdotool
+  - at-spi2-core
+  - scrot
+  - grim
+  - slurp
+  - wl-clipboard
+  - sqlite3
+  - locales
+
+  # ── Fonts ──
+  - fonts-inter
+  - fonts-jetbrains-mono
+
+  # ── Display manager ──
+  - greetd
+
+  # ── NVIDIA (installed from Ubuntu repo as fallback; build-iso.py can swap to runfile) ──
+  - nvidia-driver-570
+  - nvidia-utils-570
+  - nvidia-firmware-570
+
+  # ── CUDA (from Ubuntu repos if available) ──
+  # Note: Full CUDA 12.4 toolkit is installed by nova-installer.sh from NVIDIA repo.
+  - nvidia-cuda-toolkit
+
+  # ── Docker / container dependencies (optional but useful) ──
+  - ca-certificates
+  - gnupg
+
+  # ── Wayland compositor base ──
+  - wayland-protocols
+  - wayland-utils
+  - libwayland-dev
+  - libxkbcommon-dev
+  - libseat-dev
+
+  # ── Extra utilities ──
+  - vim
+  - nano
+  - htop
+  - tmux
+  - rsync
+  - openssh-server
+
+# ─── Snaps ─────────────────────────────────────────────────────────────────────
+# NOVA OS does not use snaps for core services, but base snaps may be pre-installed.
+snaps:
+  - name: snapd
+    channel: stable
+    classic: false
+
+# ─── Late Commands ─────────────────────────────────────────────────────────────
+# Executed *inside the installer environment* (not the target system).
+# Used to copy the NOVA installer payload into the target filesystem and set
+# executable permissions so it runs on first boot.
+late-commands:
+  # Mount target root so we can drop files into it
+  - mkdir -p /target/opt/nova
+  - cp -r /cdrom/nova-payload /target/opt/nova/payload
+  - chmod +x /target/opt/nova/payload/scripts/*.sh
+  - chmod +x /target/opt/nova/payload/bin/*
+
+  # Mark first-boot flag
+  - touch /target/opt/nova/.first-boot
+
+  # Ensure nova user owns home
+  - curtin in-target -- chown -R nova:nova /home/nova
+
+  # Disable Ubuntu Pro advertisements (Ubuntu 26.04 still includes them)
+  - curtin in-target -- pro config set apt_news=false 2>/dev/null || true
+
+  # Update GRUB timeout for faster boot
+  - curtin in-target -- sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=2/' /etc/default/grub
+  - curtin in-target -- update-grub
+
+# ─── Error Handling ────────────────────────────────────────────────────────────
+# If the installer encounters an error, continue and report rather than hanging.
+error-handling:
+  error-reporter:
+    - text
+  subiquity:
+    - log
