@@ -139,6 +139,8 @@ autoinstall:
 # They set up the NOVA OS runtime: NVIDIA repo, CUDA, Ollama, Hyprland, services.
 runcmd:
   - /opt/nova/payload/bin/nova-firstboot
+  - systemctl daemon-reload
+  - systemctl enable nova-model-pull.service
 
 # ─── cloud-init package_update / package_upgrade ───────────────────────────────
 package_update: true

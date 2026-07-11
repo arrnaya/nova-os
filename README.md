@@ -57,7 +57,7 @@ NOVA OS is not a chatbot bolted onto a Linux desktop. It is a fundamentally diff
 
 ### Software Requirements
 
-- Ubuntu 24.04 LTS (Server or Minimal)
+- Ubuntu 26.04 LTS (Server or Minimal)
 - NVIDIA drivers 570+ with CUDA 12.4
 - Python 3.12+
 - Wayland + Hyprland compositor
@@ -161,7 +161,7 @@ curl -X POST http://localhost:8765/intent \
                                        │
 ┌──────────────────────────────────────▼──────────────────────────────┐
 │                    UBUNTU 24.04 LTS (MINIMAL)                       │
-│        Linux kernel 6.8 · Wayland · PipeWire · systemd             │
+│        Linux kernel 7.0 · Wayland · PipeWire · systemd             │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 

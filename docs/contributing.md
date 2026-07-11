@@ -49,7 +49,7 @@ git checkout -b feature/your-feature-name
 
 ### Prerequisites
 
-- Ubuntu 24.04 LTS (or compatible)
+- Ubuntu 26.04 LTS (or compatible)
 - Python 3.12+
 - NVIDIA GPU with CUDA 12.4+
 - Git

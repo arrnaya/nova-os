@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# nova-firstboot — Cloud-init wrapper for nova-installer.sh
+# Ensures the main installer runs exactly once with proper logging.
+
+set -euo pipefail
+
+LOG_FILE="/var/log/nova-firstboot.log"
+FLAG_FILE="/opt/nova/.first-boot-done"
+INSTALLER="/opt/nova/payload/scripts/nova-installer.sh"
+
+# Prevent re-running
+if [[ -f "$FLAG_FILE" ]]; then
+    echo "NOVA first-boot already completed. Exiting."
+    exit 0
+fi
+
+# Ensure installer exists
+if [[ ! -f "$INSTALLER" ]]; then
+    echo "ERROR: Installer not found at $INSTALLER" >&2
+    exit 1
+fi
+
+# Run installer, capturing all output
+echo "Starting NOVA OS first-boot installation..."
+chmod +x "$INSTALLER"
+"$INSTALLER" >> "$LOG_FILE" 2>&1
+EXIT_CODE=$?
+
+if [[ $EXIT_CODE -eq 0 ]]; then
+    touch "$FLAG_FILE"
+    echo "NOVA OS first-boot installation completed successfully."
+else
+    echo "ERROR: NOVA OS first-boot installation failed with exit code $EXIT_CODE" >&2
+    echo "Check the log at $LOG_FILE for details."
+    exit $EXIT_CODE
+fi

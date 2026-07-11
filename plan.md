@@ -1,7 +1,7 @@
 # NOVA OS Build Plan
 
 ## Vision
-Build NOVA OS — an AI-native operating system where intent replaces applications. Built on Ubuntu 24.04 LTS with local AI (Llama 3.3 70B) + cloud fallback (Claude).
+Build NOVA OS — an AI-native operating system where intent replaces applications. Built on Ubuntu 26.04 LTS with local AI (Llama 3.3 70B) + cloud fallback (Claude).
 
 ## Architecture
 5 services + config + scripts:

@@ -1,11 +1,13 @@
 # NOVA OS — AI-Native Operating System Build Guide
-> Built on Ubuntu 24.04 LTS · Ryzen 5000 · 64 GB RAM · RTX 5080  
+> Built on Ubuntu 26.04 LTS · Ryzen 5000 · 64 GB RAM · RTX 5080  
 > Primary AI: Llama 3.3 70B (local) + Claude API (cloud fallback)  
 > Author: Arrnaya (Arun Kumar Yadav)
 
 ---
 
 ## Table of Contents
+
+---
 
 1. [Vision and Philosophy](#1-vision-and-philosophy)
 2. [Hardware Utilization Map](#2-hardware-utilization-map)
@@ -143,7 +145,7 @@ NOVA OS is not a chatbot bolted onto a Linux desktop. It is a fundamentally diff
                                        │
 ┌──────────────────────────────────────▼──────────────────────────────┐
 │                    UBUNTU 24.04 LTS (MINIMAL)                       │
-│        Linux kernel 6.8 · Wayland · PipeWire · systemd             │
+│        Linux kernel 7.0 · Wayland · PipeWire · systemd             │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -270,7 +272,36 @@ nova-os/
 
 ### 5.1 Ubuntu Minimal Install
 
-Download Ubuntu 24.04 LTS Server ISO (not Desktop — we build our own UI layer).
+Download Ubuntu 26.04 LTS Server ISO (not Desktop — we build our own UI layer).
+
+**During install, select only:**
+- OpenSSH Server
+- Nothing else
+
+```bash
+# After first boot — run as your user
+sudo apt update && sudo apt upgrade -y
+
+# Install essential build tools
+sudo apt install -y \
+  build-essential git curl wget \
+  python3.12 python3.12-venv python3-pip \
+  pipx uv \
+  cmake pkg-config \
+  libssl-dev libffi-dev \
+  alsa-utils pipewire pipewire-alsa pipewire-pulse \
+  portaudio19-dev \
+  libgtk-4-dev libadwaita-1-dev \
+  xdotool at-spi2-core \
+  scrot grim slurp \
+  jq unzip
+
+# Install pipx and uv for Python tooling
+pipx ensurepath
+pip install uv
+```
+
+Download Ubuntu 26.04 LTS Server ISO (not Desktop — we build our own UI layer).
 
 **During install, select only:**
 - OpenSSH Server
@@ -303,7 +334,7 @@ pip install uv
 
 ```bash
 # Add NVIDIA repository
-wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_amd64.deb
+wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/cuda-keyring_1.1-1_amd64.deb
 sudo dpkg -i cuda-keyring_1.1-1_amd64.deb
 sudo apt update
 
@@ -334,6 +365,67 @@ nvcc --version
 
 ```bash
 # Add Hyprland PPA
+sudo add-apt-repository ppa:hyprland-development-community/hyprland-git
+sudo apt update
+sudo apt install -y hyprland hyprpaper hyprlock hypridle waybar rofi-wayland
+
+# Display manager (lightweight)
+sudo apt install -y greetd
+sudo systemctl enable greetd
+
+# Configure greetd to launch Hyprland
+sudo tee /etc/greetd/config.toml << 'EOF'
+[terminal]
+vt = 1
+
+[default_session]
+command = "Hyprland"
+user = "nova"
+EOF
+```
+
+### 5.4 Audio (PipeWire)
+
+```bash
+# PipeWire audio stack
+sudo apt install -y \
+  pipewire pipewire-alsa pipewire-pulse \
+  wireplumber \
+  pavucontrol
+
+# Enable for current user
+systemctl --user enable --now pipewire pipewire-pulse wireplumber
+
+# Test microphone
+arecord -l   # list recording devices
+aplay -l     # list playback devices
+```
+
+---
+
+## 6. Phase 2 — AI Runtime Layer
+
+### 6.1 Ollama Installation
+
+```bash
+# Install Ollama
+curl -fsSL https://ollama.com/install.sh | sh
+
+# Configure for GPU
+sudo mkdir -p /etc/systemd/system/ollama.service.d
+sudo tee /etc/systemd/system/ollama.service.d/override.conf << 'EOF'
+[Service]
+Environment="OLLAMA_HOST=127.0.0.1:11434"
+Environment="OLLAMA_MODELS=/opt/nova/models"
+Environment="CUDA_VISIBLE_DEVICES=0"
+EOF
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now ollama
+
+# Verify
+curl http://localhost:11434/api/tags
+```
 sudo add-apt-repository ppa:hyprland-development-community/hyprland-git
 sudo apt update
 sudo apt install -y hyprland hyprpaper hyprlock hypridle waybar rofi-wayland
