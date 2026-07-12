@@ -155,6 +155,13 @@ class KeyVault:
             if mk_b64:
                 self._master_key = base64.b64decode(mk_b64)
                 self._load_key_metadata()
+                # If the metadata file is missing or empty but the master key is
+                # present in the keyring, rebuild the default key hierarchy so the
+                # vault remains usable.
+                if not self._keys:
+                    logger.warning("Keyring master key found but no metadata; rebuilding default keys")
+                    self._create_default_keys()
+                    self._save_to_file()
                 logger.info("Loaded master key from keyring")
             else:
                 self._create_new_vault()
@@ -163,6 +170,7 @@ class KeyVault:
                     "master_key",
                     base64.b64encode(self._master_key).decode("ascii"),
                 )
+                self._save_to_file()
                 logger.info("Created new vault and stored master key in keyring")
         except Exception as exc:
             logger.warning("Keyring load failed (%s), falling back...", exc)
@@ -227,12 +235,11 @@ class KeyVault:
             json.dump(data, f)
         os.chmod(self.VAULT_FILE, 0o600)
 
-    def _create_new_vault(self) -> None:
-        """Create a brand new vault with fresh master key and initial key hierarchy."""
-        self._master_key = self._rng.generate_key(AES_KEY_SIZE)
+    def _create_default_keys(self) -> None:
+        """Create the initial key hierarchy from the current master key."""
+        if self._master_key is None:
+            raise KeyVaultError("Master key not available")
         now = time.time()
-
-        # Create initial DEK, signing key, and token key
         for purpose in (KeyPurpose.ENCRYPTION, KeyPurpose.SIGNING, KeyPurpose.TOKEN):
             subkey = self._derive_subkey(self._master_key, purpose, version=1)
             self._keys[purpose.value] = KeyHierarchy(
@@ -241,6 +248,11 @@ class KeyVault:
                 key_b64=base64.b64encode(subkey).decode("ascii"),
                 created_at=now,
             )
+
+    def _create_new_vault(self) -> None:
+        """Create a brand new vault with fresh master key and initial key hierarchy."""
+        self._master_key = self._rng.generate_key(AES_KEY_SIZE)
+        self._create_default_keys()
 
     def _load_key_metadata(self) -> None:
         """Load key metadata from vault file (keys themselves are derived on demand)."""

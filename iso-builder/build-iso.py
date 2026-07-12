@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -63,16 +64,23 @@ NOVA_PAYLOAD_FILES = [
 ]
 
 # GRUB menu entry template for autoinstall
+# console=ttyS0,115200n8 is appended so headless/QEMU serial capture works.
 GRUB_MENU_ENTRY = """
+serial --unit=0 --speed=115200 --word=8 --parity=no --stop=1
+terminal_output serial
+set timeout_style=hidden
+set timeout=5
+set default=0
+
 menuentry "Install NOVA OS (autoinstall)" {
     set gfxpayload=keep
-    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ ---
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ console=ttyS0,115200n8 ---
     initrd  /casper/initrd
 }
 
 menuentry "Install NOVA OS (autoinstall, debug shell)" {
     set gfxpayload=keep
-    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ debug-initrd ---
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ console=ttyS0,115200n8 debug-initrd ---
     initrd  /casper/initrd
 }
 """
@@ -222,25 +230,33 @@ class NovaIsoBuilder:
             shutil.rmtree(self.iso_mount)
         self.iso_mount.mkdir(parents=True)
 
-        # Try mount first, fallback to xorriso extraction
-        mount_ok = False
+        # Prefer xorriso extraction: it reads the ISO image directly and
+        # avoids kernel copy-offload bugs that can corrupt large files
+        # (e.g. squashfs images) when copying from a loop-mounted iso9660 fs.
+        xorriso_ok = False
         try:
-            run(["sudo", "mount", "-o", "loop,ro", str(self.iso_path), str(self.iso_mount)])
-            run(["sudo", "cp", "-a", f"{self.iso_mount}/.", str(self.iso_new)])
-            run(["sudo", "umount", str(self.iso_mount)])
-            # Fix ownership after copy from root-mounted filesystem
-            run(["sudo", "chown", "-R", f"{os.getuid()}:{os.getgid()}", str(self.iso_new)])
-            mount_ok = True
+            run([
+                "xorriso", "-osirrox", "on",
+                "-indev", str(self.iso_path),
+                "-extract", "/", str(self.iso_new)
+            ])
+            run(["chmod", "-R", "u+w", str(self.iso_new)])
+            xorriso_ok = True
         except subprocess.CalledProcessError:
-            Logger.warn("Mount-based extraction failed, trying xorriso...")
+            Logger.warn("xorriso extraction failed, trying mount-based copy...")
 
-        if not mount_ok:
+        if not xorriso_ok:
             try:
+                run(["sudo", "mount", "-o", "loop,ro", str(self.iso_path), str(self.iso_mount)])
+                # Use rsync --whole-file to avoid copy_file_range/splice corruption
+                # from iso9660 that plain cp can trigger on large files.
                 run([
-                    "xorriso", "-osirrox", "on",
-                    "-indev", str(self.iso_path),
-                    "-extract", "/", str(self.iso_new)
+                    "rsync", "-a", "--whole-file",
+                    f"{self.iso_mount}/", str(self.iso_new) + "/"
                 ])
+                run(["sudo", "umount", str(self.iso_mount)])
+                run(["sudo", "chown", "-R", f"{os.getuid()}:{os.getgid()}", str(self.iso_new)])
+                run(["chmod", "-R", "u+w", str(self.iso_new)])
             except subprocess.CalledProcessError as e:
                 Logger.error(f"ISO extraction failed: {e}")
                 sys.exit(1)
@@ -318,6 +334,19 @@ class NovaIsoBuilder:
             else:
                 Logger.warn(f"  Source not found: {src}")
 
+        # Copy ISO-builder-specific runtime helpers that live outside the
+        # project root (nova-firstboot, nova-model-pull, nova-installer.sh).
+        iso_builder_dir = script_dir
+        iso_bin = iso_builder_dir / "bin"
+        if iso_bin.exists():
+            shutil.copytree(iso_bin, self.payload_dir / "bin", dirs_exist_ok=True)
+            Logger.info("  Copied iso-builder/bin/")
+        iso_installer = iso_builder_dir / "scripts" / "nova-installer.sh"
+        if iso_installer.exists():
+            (self.payload_dir / "scripts").mkdir(parents=True, exist_ok=True)
+            shutil.copy2(iso_installer, self.payload_dir / "scripts" / "nova-installer.sh")
+            Logger.info("  Copied iso-builder/scripts/nova-installer.sh")
+
         # Ensure installer scripts are executable
         scripts_dir = self.payload_dir / "scripts"
         if scripts_dir.exists():
@@ -370,6 +399,14 @@ class NovaIsoBuilder:
             new_content = original + "\n" + GRUB_MENU_ENTRY
 
         grub_cfg.write_text(new_content)
+
+        # Ubuntu 26.04 Server ISOs contain a stray `grub_platform` token that
+        # GRUB interprets as an unknown command, breaking auto-boot in some
+        # BIOS/QEMU configurations. Remove it and shorten the timeout.
+        cleaned = re.sub(r"^\s*grub_platform\s*$", "", grub_cfg.read_text(), flags=re.MULTILINE)
+        cleaned = re.sub(r"^set timeout=\d+", "set timeout=10", cleaned, flags=re.MULTILINE)
+        grub_cfg.write_text(cleaned)
+
         Logger.ok("GRUB configuration updated.")
 
     # ─── Step 6: Repack ISO ────────────────────────────────────────────────────
@@ -394,53 +431,90 @@ class NovaIsoBuilder:
         if not vol_id or vol_id == "Volume id":
             vol_id = "NOVA-OS-26-04"
 
+        # Update md5sum.txt so casper-md5check passes after our modifications
+        md5sum_file = self.iso_new / "md5sum.txt"
+        if md5sum_file.exists():
+            Logger.info("Updating md5sum.txt...")
+            run([
+                "bash", "-c",
+                f"cd {self.iso_new} && find . -type f "
+                f"-not -path './md5sum.txt' -not -path './boot.catalog' "
+                f"-exec md5sum {{}} + > md5sum.txt"
+            ], check=False)
+
         # Build xorriso command
-        # Based on Ubuntu's own ISO construction parameters
+        # Detect the boot images present in this Ubuntu ISO layout.
         output_path = str(self.output_iso)
         new_dir = str(self.iso_new)
 
-        cmd = [
+        # Possible BIOS/EFI boot images across Ubuntu releases
+        boot_files = {
+            "isolinux_bin": [
+                self.iso_new / "isolinux" / "isolinux.bin",
+            ],
+            "isohdpfx": [
+                self.iso_new / "isolinux" / "isohdpfx.bin",
+            ],
+            "eltorito_img": [
+                self.iso_new / "boot" / "grub" / "i386-pc" / "eltorito.img",
+                self.iso_new / "boot" / "grub" / "eltorito.img",
+            ],
+            "efi_img": [
+                self.iso_new / "boot" / "grub" / "efi.img",
+                self.iso_new / "EFI" / "boot" / "bootx64.efi",
+            ],
+        }
+
+        def find_first(paths: list[Path]) -> Optional[Path]:
+            for p in paths:
+                if p.exists():
+                    return p
+            return None
+
+        isolinux_bin = find_first(boot_files["isolinux_bin"])
+        isohdpfx = find_first(boot_files["isohdpfx"])
+        eltorito_img = find_first(boot_files["eltorito_img"])
+        efi_img = find_first(boot_files["efi_img"])
+
+        if not isolinux_bin and not eltorito_img and not efi_img:
+            Logger.error("No BIOS or EFI boot image found. Cannot repack.")
+            sys.exit(1)
+
+        cmd: list[str] = [
             "xorriso",
             "-as", "mkisofs",
             "-r",
             "-V", vol_id,
             "-J", "-joliet-long",
-            "-isohybrid-mbr", str(self.iso_new / "isolinux" / "isohdpfx.bin"),
-            "-c", "isolinux/boot.cat",
-            "-b", "isolinux/isolinux.bin",
-            "-no-emul-boot",
-            "-boot-load-size", "4",
-            "-boot-info-table",
-            "-eltorito-alt-boot",
-            "-e", "boot/grub/efi.img",
-            "-no-emul-boot",
-            "-isohybrid-gpt-basdat",
-            "-o", output_path,
-            new_dir,
         ]
 
-        # Check if isolinux path exists; if not, adjust
-        isolinux_bin = self.iso_new / "isolinux" / "isolinux.bin"
-        efi_img = self.iso_new / "boot" / "grub" / "efi.img"
+        if isolinux_bin and isohdpfx:
+            cmd += [
+                "-isohybrid-mbr", str(isohdpfx),
+                "-c", "isolinux/boot.cat",
+                "-b", str(isolinux_bin.relative_to(self.iso_new)),
+                "-no-emul-boot",
+                "-boot-load-size", "4",
+                "-boot-info-table",
+            ]
+        elif eltorito_img:
+            cmd += [
+                "-c", "boot.catalog",
+                "-b", str(eltorito_img.relative_to(self.iso_new)),
+                "-no-emul-boot",
+                "-boot-load-size", "4",
+                "-boot-info-table",
+            ]
 
-        if not isolinux_bin.exists():
-            Logger.warn("isolinux.bin not found; trying alternate paths...")
-            # Try without isolinux (pure EFI)
-            cmd = [
-                "xorriso",
-                "-as", "mkisofs",
-                "-r",
-                "-V", vol_id,
-                "-J", "-joliet-long",
-                "-e", "boot/grub/efi.img",
+        if efi_img:
+            cmd += [
+                "-eltorito-alt-boot",
+                "-e", str(efi_img.relative_to(self.iso_new)),
                 "-no-emul-boot",
                 "-isohybrid-gpt-basdat",
-                "-o", output_path,
-                new_dir,
             ]
-            if not efi_img.exists():
-                Logger.error("Neither isolinux nor EFI boot image found. Cannot repack.")
-                sys.exit(1)
+
+        cmd += ["-o", output_path, new_dir]
 
         try:
             run(cmd)

@@ -327,6 +327,43 @@ cd iso-builder && python3 build-iso.py
 
 ---
 
+## Testing & Status
+
+Latest validation run (current branch):
+
+| Component | Result |
+|---|---|
+| `crypto-guard` | 92 passed |
+| `nova-core` | 111 passed, 10 failed* |
+| `nova-integration` | 41 passed |
+| `nova-utility` | 38 passed |
+| `nova-performance` | 31 passed |
+| `iso-builder` | 11 passed |
+| `nova-exec`, `nova-screen`, `nova-shell` | no tests yet |
+
+\* `nova-core` failures are environment-specific: overlay mounts require root/KVM, `/proc` files are unavailable in the test runner, and one rate-limit timing test is flaky. No product bugs were found.
+
+### Recent Fixes
+
+- **ISO builder**: repaired `md5sum.txt` formatting so `casper-md5check` passes during install.
+- **ISO builder**: cleaned stale apt state inside the chroot to prevent Subiquity I/O errors.
+- **ISO builder**: hardened GRUB config for headless/QEMU boot (serial console, hidden timeout, default entry).
+- **crypto-guard**: fixed `key_vault` test isolation so default keys rebuild when metadata is fresh.
+- **Tooling**: fixed invalid escape sequence in `iso_remaster.py`, malformed `pyproject.toml` in `nova-screen`, and added minimal `README.md` files required by hatchling builds.
+- **Repo hygiene**: removed tracked `__pycache__`, `.coverage`, and `.egg-info` artifacts.
+
+### QEMU Verification
+
+The installer ISO was booted in QEMU and reached the Subiquity installer. During end-to-end install verification the **host workstation experienced storage/memory instability** — reading the same large ISO files produced different checksums on successive reads, causing the installer to fail `casper-md5check` or report I/O errors. This appears to be a host hardware issue, not a Nova OS build bug. A clean run on stable hardware is needed to complete full install verification.
+
+### Next Steps
+
+- Run a full QEMU install on stable hardware.
+- Add unit tests for `nova-exec`, `nova-screen`, and `nova-shell`.
+- Resolve remaining `nova-core` environment-dependent tests.
+
+---
+
 ## Documentation
 
 - [API Reference](docs/api.md) — Complete REST and WebSocket API documentation

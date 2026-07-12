@@ -57,9 +57,18 @@ SQUASHFS_DIR="${EXTRACT_DIR%/*}/squashfs"
 
 log "Unsquashing filesystem to: $SQUASHFS_DIR"
 mkdir -p "$SQUASHFS_DIR"
-# -no-exit-code keeps the script from failing on non-fatal warnings such as
-# inability to create device nodes or write xattrs as a non-root user.
-unsquashfs -f -no-exit-code -d "$SQUASHFS_DIR" "$SQUASHFS_IMG"
+
+# Extract as root so character/block device nodes, xattrs and capabilities
+# (all required by the live installer, especially snap-confine) are preserved.
+# The tree is intentionally left root-owned: chowning it to the build user
+# strips security.capability xattrs and breaks snaps/AppArmor in the live
+# environment. Edit files in this directory with sudo, or run the chroot
+# customization step (02-chroot-install.sh) which already requires root.
+if [[ "$EUID" -ne 0 ]]; then
+    sudo unsquashfs -f -d "$SQUASHFS_DIR" "$SQUASHFS_IMG"
+else
+    unsquashfs -f -d "$SQUASHFS_DIR" "$SQUASHFS_IMG"
+fi
 
 # Backup original squashfs
 mv "$SQUASHFS_IMG" "$SQUASHFS_IMG.orig"

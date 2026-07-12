@@ -80,10 +80,12 @@ step_system_update() {
     apt update -y || fail "apt update failed"
     apt upgrade -y || warn "apt upgrade had issues, continuing"
 
-    # Ensure all base packages are present
+    # Ensure all base packages are present. Use the default python3
+    # metapackages so the installer stays valid across Python minor-version
+    # bumps on Ubuntu 26.04.
     apt install -y \
         build-essential git curl wget cmake pkg-config \
-        python3.12 python3.12-venv python3.12-dev python3-pip \
+        python3 python3-venv python3-dev python3-pip \
         libssl-dev libffi-dev \
         libgl1-mesa-dev libglu1-mesa-dev libegl1 libgles2 \
         pipewire pipewire-alsa pipewire-pulse wireplumber \
@@ -135,11 +137,11 @@ EOF
 
     apt update -y || true
 
-    # Install NVIDIA driver 570 + CUDA 12.4 toolkit
+    # Install NVIDIA driver 570 (transitional to the current 580 series on
+    # Ubuntu 26.04) + CUDA 12.4 toolkit.  Skip non-existent firmware metapackages.
     apt install -y \
         nvidia-driver-570 \
         nvidia-utils-570 \
-        nvidia-firmware-570 \
         cuda-toolkit-12-4 \
         libcudnn9-cuda-12 \
         || warn "NVIDIA package installation had issues"
@@ -268,7 +270,7 @@ step_nova_services() {
 
     # Create virtual environment
     if [[ ! -d "$NOVA_HOME/venv" ]]; then
-        sudo -u "$NOVA_USER" python3.12 -m venv "$NOVA_HOME/venv" || \
+        sudo -u "$NOVA_USER" python3 -m venv "$NOVA_HOME/venv" || \
             fail "Failed to create virtual environment"
     fi
 
@@ -376,7 +378,7 @@ step_verify() {
 
     local failed=0
 
-    command -v python3.12 &>/dev/null || { error "python3.12 missing"; failed=1; }
+    command -v python3 &>/dev/null || { error "python3 missing"; failed=1; }
     command -v git &>/dev/null || { error "git missing"; failed=1; }
     command -v ollama &>/dev/null || { warn "ollama missing"; }
     [[ -d "$NOVA_HOME/venv" ]] || { error "NOVA venv missing"; failed=1; }

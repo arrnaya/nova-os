@@ -12,7 +12,10 @@ UBUNTU_CODENAME="${UBUNTU_CODENAME:-resolute}"
 if [[ "$UBUNTU_CODENAME" == "resolute" ]]; then
     PYTHON_VERSION="${PYTHON_VERSION:-3.14}"
     NVIDIA_VERSION="${NVIDIA_VERSION:-570}"
-    CUDA_VERSION="${CUDA_VERSION:-13-3}"
+    # Ubuntu 26.04 currently ships the NVIDIA 580 driver series and CUDA 12.4.
+    # The -570 metapackages are transitional to -580; nvidia-cuda-toolkit is the
+    # Ubuntu archive name for the full CUDA toolkit stack.
+    CUDA_VERSION="${CUDA_VERSION:-12-4}"
 else
     PYTHON_VERSION="${PYTHON_VERSION:-3.13}"
     NVIDIA_VERSION="${NVIDIA_VERSION:-570}"
@@ -71,10 +74,13 @@ apt_install_with_fallbacks() {
     for pkg in "$@"; do
         # Skip versioned metapackages that clearly don't exist for this release
         case "$pkg" in
-            cuda-toolkit-12-4) pkg="cuda-toolkit-13-3" ;;
-            libcudnn9-cuda-12) pkg="libcudnn9-cuda-13" ;;
+            cuda-toolkit-13-3) pkg="cuda-toolkit-12-4" ;;
+            cuda-toolkit-12-4) pkg="nvidia-cuda-toolkit" ;;
+            libcudnn9-cuda-13) pkg="libcudnn9-cuda-12" ;;
+            libcudnn9-cuda-12) pkg="" ;;
             rofi-wayland)      pkg="rofi" ;;
         esac
+        [[ -z "$pkg" ]] && continue
         chroot "$ROOTFS" apt-get install -y --no-install-recommends "$pkg" || warn "Could not install $pkg"
     done
 }
@@ -142,6 +148,7 @@ EOF
 
     apt_install_with_fallbacks "NVIDIA/CUDA stack" \
         "nvidia-driver-${NVIDIA_VERSION}" \
+        "nvidia-utils-${NVIDIA_VERSION}" \
         "cuda-toolkit-${CUDA_VERSION}" \
         "libcudnn9-cuda-${CUDA_VERSION%%-*}"
 else
@@ -340,6 +347,16 @@ log "Cleaning up chroot..."
 
 chroot "$ROOTFS" apt-get clean
 chroot "$ROOTFS" apt-get autoclean
+
+# Remove apt state that is rebuilt on first boot.  Stale lists/locks cause
+# Subiquity to hit read-only filesystem I/O errors when it copies the live
+# environment's apt state to the target.
+rm -rf "$ROOTFS/var/lib/apt/lists"/*
+rm -f "$ROOTFS/var/lib/apt/lists/lock"
+rm -rf "$ROOTFS/var/lib/apt/lists/partial"/*
+rm -rf "$ROOTFS/var/cache/apt/archives"/*
+rm -rf "$ROOTFS/var/cache/apt/archives/partial"/*
+rm -f "$ROOTFS/etc/apt/sources.list.d/cdrom.sources"
 
 chroot "$ROOTFS" bash -c '
     rm -rf /tmp/* /var/tmp/* /var/log/* /root/.cache 2>/dev/null || true

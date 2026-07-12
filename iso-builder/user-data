@@ -1,10 +1,10 @@
 #cloud-config
 # NOVA OS — cloud-init user-data
-# Embedded into the custom ISO by build-iso.py.
+# Embedded into the custom ISO by build-iso.py and the manual repack script.
 # This file wraps the Subiquity autoinstall configuration for cloud-init consumption.
 
 autoinstall:
-  version: 2
+  version: 1
 
   locale: en_US.UTF-8
   keyboard:
@@ -14,20 +14,7 @@ autoinstall:
     realname: "NOVA User"
     username: nova
     password: "$6$rounds=4096$novasalt$XqF8xVW2jR7yK3mP9nQ5sT1uV4wX6yZ8aB0cD2eF4gH6iJ8kL0mN2oP4qR6sT8uV0wX2yZ4aB6cD8eF0gH2iJ4"
-
-  hostname: nova-os
-
-  network:
-    version: 2
-    ethernets:
-      all-en:
-        match:
-          name: "en*"
-        dhcp4: true
-      all-eth:
-        match:
-          name: "eth*"
-        dhcp4: true
+    hostname: nova-os
 
   proxy: ""
 
@@ -39,100 +26,50 @@ autoinstall:
 
   source:
     id: ubuntu-server
-    url: http://archive.ubuntu.com/ubuntu
+    search_drivers: true
 
   drivers:
     install: true
 
+  oem:
+    install: false
+
   updates: all
 
+  # NOTE: Keep the autoinstall package list tiny. Subiquity installs these
+  # before first boot and the target's APT cache is still sparse; missing or
+  # renamed packages abort the install. Required NOVA packages are installed
+  # on first boot by /opt/nova/payload/bin/nova-firstboot.
   packages:
-    - linux-generic-hwe-26.04
-    - linux-headers-generic-hwe-26.04
-    - systemd
-    - systemd-timesyncd
-    - grub-efi-amd64
-    - shim-signed
-    - build-essential
-    - git
-    - curl
-    - wget
-    - cmake
-    - pkg-config
-    - jq
-    - unzip
-    - python3.12
-    - python3.12-venv
-    - python3.12-dev
-    - python3-pip
-    - python-is-python3
-    - libssl-dev
-    - libffi-dev
-    - libgl1-mesa-dev
-    - libglu1-mesa-dev
-    - libegl1
-    - libgles2
-    - pipewire
-    - pipewire-alsa
-    - pipewire-pulse
-    - pipewire-jack
-    - wireplumber
-    - pavucontrol
-    - alsa-utils
-    - portaudio19-dev
-    - libgtk-4-dev
-    - libadwaita-1-dev
-    - libgtk-4-bin
-    - xdotool
-    - at-spi2-core
-    - scrot
-    - grim
-    - slurp
-    - wl-clipboard
-    - sqlite3
-    - locales
-    - fonts-inter
-    - fonts-jetbrains-mono
-    - greetd
-    - nvidia-driver-570
-    - nvidia-utils-570
-    - nvidia-firmware-570
-    - nvidia-cuda-toolkit
-    - ca-certificates
-    - gnupg
-    - wayland-protocols
-    - wayland-utils
-    - libwayland-dev
-    - libxkbcommon-dev
-    - libseat-dev
-    - vim
-    - nano
-    - htop
-    - tmux
-    - rsync
     - openssh-server
-
-  snaps:
-    - name: snapd
-      channel: stable
-      classic: false
 
   late-commands:
     - mkdir -p /target/opt/nova
     - cp -r /cdrom/nova-payload /target/opt/nova/payload
-    - chmod +x /target/opt/nova/payload/scripts/*.sh
-    - chmod +x /target/opt/nova/payload/bin/*
+    - find /target/opt/nova/payload/scripts -maxdepth 1 -type f -name '*.sh' -exec chmod +x {} +
+    - mkdir -p /target/opt/nova/payload/bin
+    - find /target/opt/nova/payload/bin -maxdepth 1 -type f -exec chmod +x {} +
     - touch /target/opt/nova/.first-boot
     - curtin in-target -- chown -R nova:nova /home/nova
     - curtin in-target -- pro config set apt_news=false 2>/dev/null || true
     - curtin in-target -- sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=2/' /etc/default/grub
     - curtin in-target -- update-grub
 
-  error-handling:
-    error-reporter:
-      - text
-    subiquity:
-      - log
+  shutdown: reboot
+
+  # Dump installer logs to the serial console on failure so headless runs
+  # can be diagnosed without a GUI.
+  error-commands:
+    - exec >/dev/ttyS0 2>&1
+    - echo "=== NOVA OS install failed — dumping logs ==="
+    - echo "--- dmesg tail ---"; dmesg | tail -n 50
+    - echo "--- dbus status ---"; systemctl status dbus 2>&1 || true
+    - echo "--- networkd status ---"; systemctl status systemd-networkd 2>&1 || true
+    - echo "--- /run/dbus ---"; ls -la /run/dbus/ 2>&1 || true
+    - echo "--- netplan apply manual ---"; netplan apply 2>&1 || true
+    - echo "--- subiquity debug log ---"; tail -n 200 /var/log/installer/subiquity-server-debug.log 2>/dev/null || true
+    - echo "--- crash reports ---"; for f in /var/crash/*.crash; do echo "--- $f ---"; cat "$f" 2>/dev/null || true; done
+    - echo "=== End failure dump ==="
 
 # ─── cloud-init runcmd (first boot after installation) ─────────────────────────
 # These commands execute on the *first boot* of the installed system.
@@ -165,21 +102,6 @@ write_files:
       ExecStart=/opt/nova/payload/bin/nova-model-pull
       ExecStartPost=/bin/rm -f /opt/nova/.first-boot
       RemainAfterExit=yes
-
-      [Install]
-      WantedBy=multi-user.target
-
-  - path: /etc/apt/sources.list.d/nvidia-cuda.list
-    permissions: '0644'
-    content: |
-      deb [signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/ /
-
-  - path: /etc/apt/preferences.d/nvidia-cuda-pref
-    permissions: '0644'
-    content: |
-      Package: *
-      Pin: origin developer.download.nvidia.com
-      Pin-Priority: 600
 
 # ─── Final Message ─────────────────────────────────────────────────────────────
 final_message: |

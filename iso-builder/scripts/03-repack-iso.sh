@@ -15,6 +15,7 @@ NOVA_ARCH="${NOVA_ARCH:-amd64}"
 NOVA_INJECT_AUTOINSTALL="${NOVA_INJECT_AUTOINSTALL:-1}"
 
 log() { echo "[$(date '+%H:%M:%S')] $*"; }
+warn() { echo "[WARN] $*" >&2; }
 fail() { echo "[ERROR] $*" >&2; exit 1; }
 
 [[ -n "$ISO_DIR" && -n "$SQUASHFS_DIR" && -n "$OUTPUT_ISO" ]] || \
@@ -77,23 +78,41 @@ inject_nova_config() {
         fi
     done
 
+    # Copy ISO-builder-specific runtime helpers (nova-firstboot, nova-model-pull,
+    # nova-installer.sh) that live outside the project root.
+    if [[ -d "$SCRIPT_DIR/../bin" ]]; then
+        mkdir -p "$payload_dir/bin"
+        cp -a "$SCRIPT_DIR/../bin/"* "$payload_dir/bin/"
+    fi
+    if [[ -f "$SCRIPT_DIR/nova-installer.sh" ]]; then
+        mkdir -p "$payload_dir/scripts"
+        cp -a "$SCRIPT_DIR/nova-installer.sh" "$payload_dir/scripts/"
+    fi
+
     # Make shell scripts executable
     find "$payload_dir" -type f -name "*.sh" -exec chmod +x {} \; 2>/dev/null || true
+    find "$payload_dir/bin" -type f -exec chmod +x {} \; 2>/dev/null || true
+}
 
+update_grub() {
     # Update GRUB
     local grub_cfg="$ISO_DIR/boot/grub/grub.cfg"
     [[ -f "$grub_cfg" ]] || fail "GRUB config not found: $grub_cfg"
 
     local nova_entries='
+serial --unit=0 --speed=115200 --word=8 --parity=no --stop=1
+terminal_input serial
+terminal_output serial
+
 menuentry "Install NOVA OS (autoinstall)" {
     set gfxpayload=keep
-    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ ---
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ console=ttyS0,115200n8 ---
     initrd  /casper/initrd
 }
 
 menuentry "Install NOVA OS (autoinstall, debug shell)" {
     set gfxpayload=keep
-    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ debug-initrd ---
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ console=ttyS0,115200n8 debug-initrd ---
     initrd  /casper/initrd
 }
 '
@@ -117,17 +136,67 @@ menuentry "Install NOVA OS (autoinstall, debug shell)" {
     log "GRUB updated with NOVA OS entries"
 }
 
-if [[ "$NOVA_INJECT_AUTOINSTALL" == "1" ]] && ! grep -q 'Install NOVA OS (autoinstall)' "$ISO_DIR/boot/grub/grub.cfg" 2>/dev/null; then
+sanitize_grub() {
+    local grub_cfg="$ISO_DIR/boot/grub/grub.cfg"
+    [[ -f "$grub_cfg" ]] || return 0
+
+    # Ubuntu 26.04 Server ships a stray `grub_platform` token in grub.cfg
+    # (between the last menuentry and the EFI conditional). GRUB reports
+    # "can't find command `grub_platform'" and refuses to auto-boot in some
+    # BIOS/QEMU configurations, so remove it.
+    sed -i '/^[[:space:]]*grub_platform[[:space:]]*$/d' "$grub_cfg"
+
+    # Speed up automated installs / tests.
+    sed -i 's/^set timeout=.*/set timeout=10/' "$grub_cfg"
+
+    # Ensure GRUB uses the serial console so headless/QEMU auto-boot works.
+    if ! grep -q "terminal_output serial" "$grub_cfg"; then
+        local tmp_grub
+        tmp_grub="$(mktemp)"
+        {
+            echo "serial --unit=0 --speed=115200 --word=8 --parity=no --stop=1"
+            echo "terminal_output serial"
+            echo "set timeout_style=hidden"
+            echo "set default=0"
+            echo ""
+            cat "$grub_cfg"
+        } > "$tmp_grub"
+        mv "$tmp_grub" "$grub_cfg"
+    fi
+
+    # Force hidden timeout/default even if the above block was skipped.
+    if ! grep -q "^set timeout_style=hidden" "$grub_cfg"; then
+        sed -i 's/^set timeout=.*/set timeout_style=hidden\nset timeout=5\nset default=0/' "$grub_cfg"
+    fi
+
+    log "GRUB sanitized"
+}
+
+if [[ "$NOVA_INJECT_AUTOINSTALL" == "1" ]]; then
     inject_nova_config
+    if ! grep -q 'Install NOVA OS (autoinstall)' "$ISO_DIR/boot/grub/grub.cfg" 2>/dev/null; then
+        update_grub
+    fi
+    sanitize_grub
 fi
 
 # ─── Rebuild Squashfs ─────────────────────────────────────────────────────────
 
 log "Rebuilding squashfs ($SQUASHFS_IMG) with zstd compression..."
-mksquashfs "$SQUASHFS_DIR" "$SQUASHFS_PATH" \
-    -comp zstd -Xcompression-level 15 \
-    -noappend -wildcards \
-    -e "boot/grub" -e "casper"
+# Rebuild as root so device nodes and special files in the live filesystem are
+# preserved. The generated file is chown'd back afterwards.
+if [[ "$EUID" -ne 0 ]]; then
+    sudo mksquashfs "$SQUASHFS_DIR" "$SQUASHFS_PATH" \
+        -comp zstd -Xcompression-level 15 \
+        -noappend -wildcards \
+        -e "boot/grub" -e "casper"
+    sudo chown "$(id -u):$(id -g)" "$SQUASHFS_PATH"
+else
+    mksquashfs "$SQUASHFS_DIR" "$SQUASHFS_PATH" \
+        -comp zstd -Xcompression-level 15 \
+        -noappend -wildcards \
+        -e "boot/grub" -e "casper"
+fi
 
 # Remove the original squashfs backup created by 01-extract-iso.sh so it
 # doesn't bloat the final ISO.
@@ -140,7 +209,13 @@ fi
 # ─── Regenerate Manifest ──────────────────────────────────────────────────────
 
 log "Regenerating manifest ($SQUASHFS_MANIFEST)..."
-if command -v chroot >/dev/null 2>&1 && chroot "$SQUASHFS_DIR" dpkg-query -W --showformat='${Package} ${Version}\n' > "$MANIFEST" 2>/dev/null; then
+if command -v chroot >/dev/null 2>&1 && {
+    if [[ "$EUID" -ne 0 ]]; then
+        sudo chroot "$SQUASHFS_DIR" dpkg-query -W --showformat='${Package} ${Version}\n' > "$MANIFEST" 2>/dev/null
+    else
+        chroot "$SQUASHFS_DIR" dpkg-query -W --showformat='${Package} ${Version}\n' > "$MANIFEST" 2>/dev/null
+    fi
+}; then
     :
 else
     log "chroot manifest generation not available; using dpkg-query --admindir fallback"
@@ -196,8 +271,10 @@ fi
 
 log "Updating md5sum.txt..."
 cd "$ISO_DIR"
+# Keep the standard md5sum output format (hash  ./path/to/file).  Stripping
+# the leading './' breaks casper-md5check in the Ubuntu installer.
 find . -type f -not -path './md5sum.txt' -not -path './boot.catalog' \
-    -exec md5sum {} + 2>/dev/null | sed 's| \./| |' > md5sum.txt || true
+    -exec md5sum {} + 2>/dev/null > md5sum.txt || true
 cd - >/dev/null
 
 # ─── Build ISO ────────────────────────────────────────────────────────────────

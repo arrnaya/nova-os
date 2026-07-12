@@ -8,6 +8,9 @@ iso-builder/build/
 # Temporary build directories
 /tmp/nova-iso-build/
 
+# QEMU / autoinstall test artifacts (large disk images, ISOs, serial logs)
+autoinstall-test/
+
 # Python artifacts
 __pycache__/
 *.pyc

@@ -693,7 +693,7 @@ echo "  Reboot to start Hyprland via greetd."
         # Truncate logs
         self._chroot_run(rootfs, [
             "bash", "-c",
-            "find /var/log -type f -exec truncate -s 0 {} \; 2>/dev/null || true"
+            r"find /var/log -type f -exec truncate -s 0 {} \; 2>/dev/null || true"
         ], check=False)
 
     # ── Stage 4: Branding ─────────────────────────────────────────────────────
