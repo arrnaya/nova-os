@@ -20,6 +20,8 @@ NOVA OS is not a chatbot bolted onto a Linux desktop. It is a fundamentally diff
 | **Persistent memory** | Knows your history, preferences, relationships, projects across all sessions |
 | **Transparent agency** | Every action the OS takes is logged and reversible |
 | **Privacy by architecture** | Encrypted context store, explicit consent for any cloud processing |
+| **Security by design** | Defense-in-depth fortress with 10 security layers, hardware-backed crypto |
+| **Self-improving** | Automatic updates with atomic snapshots, rollback on failure |
 
 ### What Makes This Different
 
@@ -28,20 +30,60 @@ NOVA OS is not a chatbot bolted onto a Linux desktop. It is a fundamentally diff
 - Has **multi-agent task decomposition** — complex tasks get broken into parallel sub-tasks
 - Builds a **world model** of your life over time — people, projects, deadlines, preferences
 - Can **execute** across your entire system, not just answer questions
+- **Military-grade security** — dual-cipher encryption, sandboxed execution, threat detection
+- **Self-upgrading** — atomic updates with automatic rollback if anything goes wrong
 - Completely **open source** — you own everything, modify everything
 
 ---
 
 ## Features
 
+### Core AI Experience
 - **Voice-First Interaction** — Say "Hey Nova" and talk naturally. Local wake word detection, Whisper speech-to-text, and Kokoro text-to-speech.
 - **Screen Perception** — NOVA sees your screen in real time using LLaVA vision models. Ask "What am I looking at?" and get detailed answers.
 - **Multi-Agent Planner** — LangGraph-based task planner that breaks complex intents into parallel sub-tasks executed by specialized agents.
 - **Persistent Memory** — SQLite world model + ChromaDB vector memory remembers everything: people, projects, files, preferences.
 - **Intelligent Model Routing** — Automatically selects the right model for each task: instant 3B for simple commands, 70B for conversation, Claude for complex reasoning.
 - **Full Execution Layer** — Control applications, browse the web, execute code, manage files — all through natural language.
-- **Privacy-First Architecture** — All data stays local by default. Encrypted stores, audit logs, and explicit cloud consent.
-- **Beautiful GTK4 Shell** — Dark, minimal UI with command palette, ambient sidebar, and activity feed — built on the NOVA design system.
+
+### Security & Privacy (🔒 NOVA Security Fortress)
+- **10-Layer Defense-in-Depth** — Network guard, threat guardian, authentication, policy engine, input validation, integrity monitoring, hardened sandbox, cryptography, audit logging, disaster recovery.
+- **Dual-Cipher Encryption** — Every secret is encrypted with AES-256-GCM (inner) + ChaCha20-Poly1305 (outer) for quantum-resistant, hardware-accelerated protection.
+- **Hardware-Backed Key Vault** — TPM/YubiKey integration where available. Automatic key rotation with forward secrecy.
+- **Behavioral Threat Detection** — Anomaly detection monitors all actions. Rate limiting prevents abuse.
+- **Immutable Audit Logging** — Every action is logged to a tamper-resistant database. Know exactly what NOVA did and when.
+- **Hardened Sandboxing** — seccomp, namespaces, cgroups, and resource limits for all untrusted execution.
+- **Explicit Consent Engine** — Cloud processing requires opt-in per data type. No data leaves without your permission.
+
+### Self-Upgrade & Maintenance
+- **Atomic Self-Upgrades** — Ed25519-signed manifests, verified package downloads, atomic filesystem snapshots.
+- **Automatic Rollback** — If a health check fails after an update, the system automatically reverts to the pre-update snapshot.
+- **Zero-Downtime Updates** — Staged installation with atomic swap ensures the live system is never in a partially-updated state.
+- **Update Channels** — Choose stable, beta, or nightly release channels.
+
+### Performance Optimization
+- **AI-Native Performance Management** — Real-time monitoring of GPU VRAM, CPU load, memory pressure, and thermal state.
+- **Intelligent Model Offloading** — Automatically unloads less-critical models when VRAM is under pressure.
+- **Thermal Emergency Protection** — If GPU temperature exceeds safe thresholds, models are automatically unloaded and fans ramped.
+- **Service Health Guardian** — Monitors all NOVA services and auto-restarts failed services.
+- **Cache Optimization** — Automatic trimming of vector store cache, screenshot buffers, and interaction history.
+
+### Dynamic Utility Generation
+- **Generate Tools from Intent** — Describe what you need and NOVA generates secure shell scripts, Python utilities, systemd services, or cron jobs.
+- **Defense-in-Depth Validation** — Every generated utility passes AST-based security scanning, shellcheck, and sandboxed execution testing.
+- **Capability-Based Permissions** — Generated utilities are restricted to only the capabilities they need (filesystem, network, subprocess).
+- **Digital Signing** — All generated utilities can be Ed25519-signed for integrity verification.
+
+### Integration Management
+- **Secure Third-Party Configurations** — Store API keys, tokens, and service credentials in an encrypted SQLite database.
+- **Schema-Validated Integrations** — All integrations are validated against Pydantic schemas. No broken configs.
+- **Secret Masking** — Secrets are never logged or displayed in plaintext. Environment variable overrides supported.
+- **Audit Trail** — Every CRUD operation on integrations is logged with actor, timestamp, and outcome.
+
+### OS Awareness
+- **Real-Time System Monitoring** — Background monitors track resources, processes, security posture, and hardware health.
+- **LLM-Readable Summaries** — System state is summarized into natural language for the AI to understand your machine's condition.
+- **Security Posture Alerts** — Firewall state, failed logins, MAC enforcement, and SSH configuration are continuously monitored.
 
 ---
 
@@ -101,6 +143,12 @@ curl http://localhost:11434/api/tags
 # Check NOVA core health
 curl http://localhost:8765/health
 
+# Check performance optimizer
+curl http://localhost:8769/health
+
+# Check utility generator
+curl http://localhost:8770/health
+
 # Test a simple intent
 curl -X POST http://localhost:8765/intent \
   -H "Content-Type: application/json" \
@@ -134,24 +182,46 @@ curl -X POST http://localhost:8765/intent \
 │  │              │  │   files,     │  │   risky ops) │             │
 │  └──────────────┘  │   calendar)  │  └──────────────┘             │
 │                    └──────────────┘                                 │
+│                                                                     │
+│  ┌─────────────────────────────────────────────────────────────┐  │
+│  │              SECURITY FORTRESS (10 Layers)                  │  │
+│  │  Network → Guardian → Auth → Policy → Validator → Integrity │  │
+│  │  → Sandbox → Crypto → Audit → Recovery                      │  │
+│  └─────────────────────────────────────────────────────────────┘  │
+│                                                                     │
+│  ┌─────────────────────────────────────────────────────────────┐  │
+│  │              OS AWARENESS (System Monitor)                  │  │
+│  │  Resources → Processes → Security → Hardware                │  │
+│  └─────────────────────────────────────────────────────────────┘  │
+│                                                                     │
+│  ┌─────────────────────────────────────────────────────────────┐  │
+│  │              SELF-UPGRADE (Atomic Updates)                  │  │
+│  │  Manifest → Download → Snapshot → Stage → Verify → Commit   │  │
+│  └─────────────────────────────────────────────────────────────┘  │
 └─────────────────────┬───────────────────────────────────────────────┘
                        │
-          ┌────────────┼────────────┐
-          │            │            │
-┌─────────▼──┐  ┌──────▼─────┐  ┌──▼──────────┐
-│  LOCAL AI  │  │ CLOUD AI   │  │  EXECUTION  │
-│  Ollama    │  │ Claude API │  │  SERVICES   │
-│  +models   │  │            │  │             │
-└────────────┘  └────────────┘  │  xdotool    │
-                               │  AT-SPI     │
-                               │  Playwright │
-                               │  subprocess │
-                               │  email API  │
-                               └─────────────┘
-                                     │
-┌──────────────────────────────────────▼──────────────────────────────┐
-│                         SHELL AND UI LAYER                        │
-│   Hyprland compositor + nova-shell (GTK4/Python)                   │
+          ┌────────────┼────────────┬────────────┬────────────┐
+          │            │            │            │            │
+┌─────────▼──┐  ┌──────▼─────┐  ┌──▼──────────┐  │  ┌───────▼────────┐
+│  LOCAL AI  │  │ CLOUD AI   │  │  EXECUTION  │  │  │  CRYPTO-GUARD  │
+│  Ollama    │  │ Claude API │  │  SERVICES   │  │  │  (AES-GCM +    │
+│  +models   │  │            │  │             │  │  │   ChaCha20 +   │
+└────────────┘  └────────────┘  │  xdotool    │  │  │   Argon2 +     │
+                               │  AT-SPI     │  │  │   Ed25519)     │
+                               │  Playwright │  │  └────────────────┘
+                               │  subprocess │  │
+                               │  email API  │  │  ┌───────────────┐
+                               └─────────────┘  │  │  INTEGRATION  │
+                                     │            │  │  MANAGER      │
+┌──────────────────────────────────────▼──────────┘  │  (Secrets)    │
+│                    PERFORMANCE OPTIMIZER           │  └─────────────┘
+│   GPU/CPU/Memory/Thermal Monitoring & Control      │
+│   Model Offloading · Service Guardian · Cache Trim │  ┌───────────────┐
+└────────────────────────────────────────────────────┘  │  UTILITY      │
+                                                        │  GENERATOR    │
+┌────────────────────────────────────────────────────┐  │  (Scripts +   │
+│                         SHELL AND UI LAYER         │  │   Services)   │
+│   Hyprland compositor + nova-shell (GTK4/Python)   │  └───────────────┘
 │                                                                     │
 │   ┌────────────┐  ┌────────────┐  ┌────────────┐  ┌────────────┐  │
 │   │ Command    │  │ Ambient    │  │  Activity  │  │  Workspace │  │
@@ -160,20 +230,23 @@ curl -X POST http://localhost:8765/intent \
 └─────────────────────────────────────────────────────────────────────┘
                                        │
 ┌──────────────────────────────────────▼──────────────────────────────┐
-│                    UBUNTU 24.04 LTS (MINIMAL)                       │
+│                    UBUNTU 26.04 LTS (MINIMAL)                       │
 │        Linux kernel 7.0 · Wayland · PipeWire · systemd             │
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
 ### Service Communication
 
-| Service | Port | Protocol | Connects To |
-|---|---|---|---|
-| nova-core | 8765 | HTTP/WebSocket | All services |
-| nova-voice | 8766 | WebSocket | nova-core |
-| nova-screen | 8767 | HTTP | nova-core |
-| nova-exec | 8768 | HTTP | nova-core |
-| ollama | 11434 | HTTP | nova-core |
+| Service | Port | Protocol | Connects To | Description |
+|---|---|---|---|---|
+| nova-core | 8765 | HTTP/WebSocket | All services | Intelligence core |
+| nova-voice | 8766 | WebSocket | nova-core | Voice pipeline |
+| nova-screen | 8767 | HTTP | nova-core | Screen perception |
+| nova-exec | 8768 | HTTP | nova-core | Execution layer |
+| nova-performance | 8769 | HTTP | nova-core, systemd | Performance optimizer |
+| nova-utility | 8770 | HTTP | nova-core | Utility generator |
+| nova-upgrade | 8771 | HTTP | update server | Self-upgrade daemon |
+| ollama | 11434 | HTTP | nova-core | Local LLM runtime |
 
 ### Services
 
@@ -184,6 +257,13 @@ curl -X POST http://localhost:8765/intent \
 | **nova-screen** | Screen perception — capture + vision analysis | grim/scrot, LLaVA via Ollama |
 | **nova-exec** | Execution layer — OS control, browser, code | xdotool, AT-SPI, Playwright |
 | **nova-shell** | UI layer — command palette, sidebar, activity | GTK4, PyGObject, Adwaita |
+| **nova-performance** | Performance optimizer — GPU/CPU/thermal | FastAPI, pynvml, psutil |
+| **nova-utility** | Utility generator — dynamic script/service creation | FastAPI, Jinja2, AST security scan |
+| **nova-upgrade** | Self-upgrade daemon — atomic updates with rollback | httpx, Ed25519 verification |
+| **crypto-guard** | Cryptographic primitives — encryption, signing, hashing | cryptography, Argon2, AES-GCM, ChaCha20 |
+| **security-fortress** | Defense-in-depth security (10 layers) | Custom, seccomp, namespaces |
+| **os-awareness** | System monitoring — resources, processes, security | psutil, subprocess, systemd |
+| **integration-manager** | Secure third-party config storage | Pydantic, SQLite, Fernet |
 
 ---
 
@@ -199,6 +279,21 @@ curl -X POST http://localhost:8765/intent \
 | Complex reasoning | Claude Sonnet 4.6 | Cloud API | ~2-5s |
 | Speech to text | Whisper large-v3 | Local GPU | ~0.3x realtime |
 | Text to speech | Kokoro 82M | Local CPU | ~50ms/sentence |
+
+---
+
+## Security
+
+See **[SECURITY.md](SECURITY.md)** for comprehensive security documentation.
+
+Key highlights:
+- **Dual-cipher encryption**: AES-256-GCM + ChaCha20-Poly1305 with HKDF key derivation
+- **Argon2id password hashing**: 64 MiB memory, 3 iterations, 4 parallel lanes
+- **Ed25519 digital signatures**: For manifest verification and utility signing
+- **10-layer security fortress**: Network, guardian, auth, policy, validation, integrity, sandbox, crypto, audit, recovery
+- **Atomic self-upgrades**: Signed manifests, verified downloads, snapshots, automatic rollback
+- **Immutable audit logs**: SQLite-backed with tamper-resistant timestamps
+- **Explicit consent engine**: Per-data-type cloud processing consent
 
 ---
 
@@ -225,6 +320,9 @@ make stop
 
 # Clean build artifacts
 make clean
+
+# Build ISO installer
+cd iso-builder && python3 build-iso.py
 ```
 
 ---
@@ -233,6 +331,8 @@ make clean
 
 - [API Reference](docs/api.md) — Complete REST and WebSocket API documentation
 - [Configuration Guide](docs/configuration.md) — All configuration options explained
+- [Security Documentation](SECURITY.md) — Threat model, security architecture, hardening guide
+- [ISO Build Guide](ISO_BUILD_GUIDE.md) — Step-by-step instructions for building the installer ISO
 - [Contributing Guide](docs/contributing.md) — How to contribute to NOVA OS
 
 ---
@@ -269,11 +369,21 @@ make clean
 - Activity feed
 - Workspace AI management
 
-### Version 1.0 — Distributable (Month 10-12)
+### Version 0.6 — Security & Self-Improvement (Month 10-12)
+- 10-layer security fortress
+- Dual-cipher encryption (crypto-guard)
+- Self-upgrading system with atomic rollback
+- Performance optimizer (GPU/CPU/thermal)
+- OS awareness engine
+- Utility generator
+- Integration config manager
+
+### Version 1.0 — Distributable (Month 12-14)
 - Custom Ubuntu ISO generation
 - One-command installer
 - First-run onboarding flow
 - Documentation site
+- Stable release channel
 
 ---
 

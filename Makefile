@@ -4,7 +4,7 @@
 .PHONY: install start stop restart test clean logs help
 
 NOVA_HOME := /opt/nova
-SERVICES := nova-core nova-voice nova-screen nova-exec
+SERVICES := nova-core nova-voice nova-screen nova-exec nova-utility
 PYTHON := python3.12
 
 help: ## Show this help message
@@ -57,6 +57,7 @@ test: ## Run all test suites across all services
 	cd nova-exec && $(PYTHON) -m pytest tests/ -v --tb=short 2>/dev/null || echo "⚠ nova-exec tests failed or not found"
 	cd nova-voice && $(PYTHON) -m pytest tests/ -v --tb=short 2>/dev/null || echo "⚠ nova-voice tests failed or not found"
 	cd nova-screen && $(PYTHON) -m pytest tests/ -v --tb=short 2>/dev/null || echo "⚠ nova-screen tests failed or not found"
+	cd nova-utility && $(PYTHON) -m pytest tests/ -v --tb=short 2>/dev/null || echo "⚠ nova-utility tests failed or not found"
 	@echo "✓ Tests complete"
 
 clean: ## Remove build artifacts, caches, and temporary files
@@ -72,8 +73,8 @@ clean: ## Remove build artifacts, caches, and temporary files
 
 logs: ## Stream logs from all NOVA services
 	@echo "→ Streaming logs (Ctrl+C to exit)..."
-	journalctl -u nova-core -u nova-voice -u nova-screen -u nova-exec -f --no-hostname 2>/dev/null || \
-		journalctl --user -u nova-core -u nova-voice -u nova-screen -u nova-exec -f --no-hostname
+	journalctl -u nova-core -u nova-voice -u nova-screen -u nova-exec -u nova-utility -f --no-hostname 2>/dev/null || \
+		journalctl --user -u nova-core -u nova-voice -u nova-screen -u nova-exec -u nova-utility -f --no-hostname
 
 status: ## Check status of all NOVA services
 	@echo "=== NOVA Service Status ==="
@@ -92,11 +93,11 @@ dev: ## Start nova-core in foreground dev mode
 
 format: ## Format all Python code with ruff
 	@echo "→ Formatting code..."
-	$(PYTHON) -m ruff format nova-core/src nova-exec/src nova-voice/src nova-screen/src nova-shell/src
+	$(PYTHON) -m ruff format nova-core/src nova-exec/src nova-voice/src nova-screen/src nova-shell/src nova-utility/src
 
 lint: ## Lint all Python code with ruff
 	@echo "→ Linting code..."
-	$(PYTHON) -m ruff check nova-core/src nova-exec/src nova-voice/src nova-screen/src nova-shell/src
+	$(PYTHON) -m ruff check nova-core/src nova-exec/src nova-voice/src nova-screen/src nova-shell/src nova-utility/src
 
 pull-models: ## Pull all required Ollama models
 	@echo "→ Pulling AI models (this may take 1-2 hours)..."
@@ -110,7 +111,7 @@ pull-models: ## Pull all required Ollama models
 update: ## Update all services and restart
 	@echo "→ Updating NOVA services..."
 	git pull
-	for svc in nova-core nova-voice nova-screen nova-exec nova-shell; do \
+	for svc in nova-core nova-voice nova-screen nova-exec nova-shell nova-utility; do \
 		cd $$svc && pip install -e . --quiet && cd ..; \
 	done
 	make restart

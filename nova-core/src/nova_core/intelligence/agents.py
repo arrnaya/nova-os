@@ -353,3 +353,75 @@ class SearchAgent(BaseAgent):
         query = step.get("query", "")
         browser = BrowserAgent()
         return await browser._web_search(query)
+
+
+class UtilityAgent(BaseAgent):
+    """Secure dynamic utility generation via nova-utility service.
+
+    Delegates to the nova-utility service (port 8769) to generate, validate,
+    sandbox-test, and install shell scripts, Python utilities, systemd services,
+    timers, cron jobs, and desktop entries.
+    """
+
+    UTILITY_PORT = 8769
+    TIMEOUT = 60.0
+
+    async def execute(self, step: Dict[str, Any]) -> Dict[str, Any]:
+        action = step.get("action", "generate")
+        utility_type = step.get("utility_type", "shell")
+        description = step.get("description", "")
+        parameters = step.get("parameters", {})
+
+        if action == "generate":
+            return await self._generate_utility(utility_type, description, parameters)
+        return {
+            "type": "utility",
+            "description": f"Unknown utility action: {action}",
+            "success": False,
+        }
+
+    async def _generate_utility(
+        self, utility_type: str, description: str, parameters: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        payload = {
+            "utility_type": utility_type,
+            "description": description,
+            "parameters": parameters,
+        }
+        try:
+            async with httpx.AsyncClient(timeout=self.TIMEOUT) as client:
+                response = await client.post(
+                    f"http://localhost:{self.UTILITY_PORT}/generate", json=payload
+                )
+                response.raise_for_status()
+                data = response.json()
+                status = data.get("status", "")
+                success = status in ("INSTALLED", "SIGNED", "TESTED")
+                return {
+                    "type": "utility_generation",
+                    "description": data.get("message", f"Utility {status}"),
+                    "success": success,
+                    "utility_type": utility_type,
+                    "status": status,
+                    "details": data,
+                }
+        except httpx.HTTPStatusError as exc:
+            return {
+                "type": "utility_generation",
+                "description": f"Utility service error: {exc.response.status_code}",
+                "success": False,
+                "error": exc.response.text,
+            }
+        except Exception as exc:
+            logger.error("UtilityAgent failed: %s", exc)
+            return {
+                "type": "utility_generation",
+                "description": f"Failed to generate utility: {exc}",
+                "success": False,
+            }
+    """General search agent — delegates to BrowserAgent for web search."""
+
+    async def execute(self, step: Dict[str, Any]) -> Dict[str, Any]:
+        query = step.get("query", "")
+        browser = BrowserAgent()
+        return await browser._web_search(query)

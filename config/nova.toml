@@ -5,6 +5,8 @@
 port = 8765
 debug = false
 log_level = "INFO"
+version = "0.1.0"
+auto_start_services = true
 
 [models]
 primary = "nova-brain"          # Local 70B
@@ -45,3 +47,268 @@ model = "claude-sonnet-4-6"
 nova_home = "~/.nova"
 models_dir = "/opt/nova/models"
 log_dir = "~/.nova/logs"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SECURITY FORTRESS — Defense-in-Depth Configuration
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[security]
+enabled = true
+policy_file = "~/.config/nova/security_policy.toml"
+auto_initialize = true
+
+[security.fortress]
+# Layer 1: Network Guard
+network_egress_filter = true
+tls_pinning = true
+allowed_hosts = ["localhost", "127.0.0.1", "api.anthropic.com", "ollama.local"]
+
+# Layer 2: Threat Guardian
+behavioral_monitoring = true
+anomaly_threshold = 0.85        # 0.0-1.0, higher = more sensitive
+rate_limit_requests = 100       # per minute
+rate_limit_window = 60          # seconds
+
+# Layer 3: Authentication
+session_timeout_sec = 3600
+capability_based_access = true
+require_mfa_for_critical = false
+
+# Layer 4: Policy Engine
+auto_block_high_risk = true
+risk_threshold = "medium"       # low | medium | high
+
+# Layer 5: Input Validator
+strict_schema_validation = true
+sanitize_all_inputs = true
+max_input_length = 10000
+
+# Layer 6: Integrity Monitor
+file_integrity_checks = true
+integrity_check_interval_sec = 300
+auto_repair_known_files = false
+
+# Layer 7: Sandbox
+sandbox_enabled = true
+seccomp_filter = true
+namespace_isolation = true
+cgroup_limits = true
+max_sandbox_memory_mb = 512
+max_sandbox_cpu_pct = 50
+
+# Layer 8: Cryptography
+crypto_provider = "crypto_guard"   # crypto_guard | openssl
+dual_cipher_encryption = true   # AES-256-GCM + ChaCha20-Poly1305
+key_rotation_interval_days = 90
+
+# Layer 9: Audit & Recovery
+immutable_audit_log = true
+audit_retention_days = 365
+auto_backup_before_critical = true
+backup_retention_count = 5
+
+[security.consent]
+# Data types requiring explicit user consent before cloud processing
+require_consent_for = ["screen_content", "clipboard", "files", "calendar", "contacts"]
+default_allow = []
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# CRYPTO-GUARD — Cryptographic Primitives Configuration
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[crypto]
+enabled = true
+provider = "crypto_guard"
+
+[crypto.cipher]
+# Dual-layer encryption: AES-256-GCM (inner) + ChaCha20-Poly1305 (outer)
+dual_layer = true
+aes_key_size = 32               # AES-256
+chacha_key_size = 32
+max_plaintext_size = 67108864   # 64 MiB
+
+[crypto.key_vault]
+# Hardware-backed key storage where available
+type = "software"               # software | tpm | yubikey
+vault_path = "~/.nova/vault"
+auto_rotate = true
+rotation_interval_days = 90
+max_key_versions = 5
+
+[crypto.hashing]
+# Password hashing with Argon2id (default) or PBKDF2 (FIPS fallback)
+algorithm = "argon2id"
+argon2_time_cost = 3
+argon2_memory_cost = 65536      # 64 MiB
+argon2_parallelism = 4
+pbkdf2_iterations = 600000      # OWASP 2023
+
+[crypto.signing]
+algorithm = "ed25519"
+key_path = "~/.nova/keys/signing.key"
+verify_on_load = true
+
+[crypto.secrets]
+max_secret_size = 1048576       # 1 MiB per secret
+max_vault_size = 10000          # max secrets in vault
+min_password_length = 16
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SELF-UPGRADE — Auto-Update Configuration
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[upgrade]
+enabled = true
+channel = "stable"              # stable | beta | nightly
+auto_check = true
+check_interval_hours = 24
+manifest_url = "https://updates.nova-os.io/manifest.json"
+
+[upgrade.security]
+# All manifests must be Ed25519-signed by a trusted key
+trust_store = "~/.nova/trust"
+require_signature = true
+verify_hashes = true
+verify_expiration = true
+
+[upgrade.behavior]
+# Consent requirements
+critical_requires_consent = true
+security_requires_consent = true
+major_version_requires_consent = true
+auto_apply_patches = false      # Patches still require user approval
+auto_rollback_on_failure = true
+
+[upgrade.snapshots]
+enabled = true
+backend = "rsync"               # rsync | btrfs | zfs
+max_snapshots = 5
+snapshot_dir = "~/.nova/snapshots"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# PERFORMANCE OPTIMIZER — Resource Management
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[performance]
+enabled = true
+service_port = 8769
+poll_interval_sec = 2.0
+enable_optimizer = true
+dry_run = false
+
+[performance.gpu]
+vram_warning_mb = 14336         # 14GB on 16GB card
+vram_critical_mb = 15360
+temp_warning_c = 78
+temp_critical_c = 85
+util_max_pct = 95
+nvidia_smi_path = "/usr/bin/nvidia-smi"
+
+[performance.cpu]
+load_warning_pct = 85
+load_critical_pct = 95
+temp_warning_c = 75
+temp_critical_c = 85
+reserved_cores = 2
+
+[performance.memory]
+ram_warning_pct = 80
+ram_critical_pct = 92
+ram_min_free_mb = 4096
+swap_warning_pct = 50
+
+[performance.model]
+offload_threshold_mb = 1024
+preferred_gpu_layers = -1       # -1 = auto
+
+[performance.cache]
+vector_cache_max_mb = 2048
+screenshot_buffer_max_mb = 512
+interaction_history_max = 10000
+trim_interval_sec = 300
+
+[performance.services]
+health_check_interval_sec = 30
+restart_max_attempts = 3
+restart_window_sec = 300
+monitored_services = [
+    "nova-core.service",
+    "nova-voice.service",
+    "nova-screen.service",
+    "nova-exec.service",
+    "nova-performance.service",
+    "nova-utility.service",
+]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# OS AWARENESS — System Monitoring
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[os_awareness]
+enabled = true
+resource_interval_sec = 5.0
+process_interval_sec = 30.0
+security_interval_sec = 300.0
+hardware_interval_sec = 15.0
+
+[os_awareness.alerts]
+# Alert when these conditions are detected
+alert_on_failed_services = true
+alert_on_high_cpu = true
+alert_on_high_memory = true
+alert_on_thermal_throttling = true
+alert_on_security_anomaly = true
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# UTILITY GENERATOR — Dynamic Utility Creation
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[utility]
+enabled = true
+service_port = 8770             # Note: must differ from nova-performance (8769)
+host = "127.0.0.1"
+max_script_size = 65536
+max_execution_time = 30
+
+[utility.security]
+allow_shell_scripts = true
+allow_python_scripts = true
+allow_systemd_services = true
+allow_cron_jobs = true
+require_signature = true
+enforce_sandbox = true
+enable_ast_scan = true
+enable_shellcheck = true
+
+[utility.capabilities]
+allowed_network_hosts = []      # empty = none allowed
+allowed_write_paths = ["~/.nova/utilities"]
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# INTEGRATION MANAGER — Third-Party Service Configurations
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[integration]
+enabled = true
+storage_path = "~/.nova/integrations.db"
+auto_validate_on_load = true
+
+[integration.security]
+encrypt_secrets = true
+audit_all_operations = true
+require_confirmation_for_delete = true
+max_integrations = 50
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# SERVICES — Port Configuration
+# ═══════════════════════════════════════════════════════════════════════════════
+
+[services]
+core_port = 8765
+voice_port = 8766
+screen_port = 8767
+exec_port = 8768
+performance_port = 8769
+utility_port = 8770
+upgrade_port = 8771
+ollama_port = 11434

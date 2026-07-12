@@ -1,0 +1,34 @@
+[Unit]
+Description=NOVA Performance Optimizer — AI-native system performance management
+Documentation=https://github.com/arrnaya/nova-os
+After=nova-core.service
+Wants=nova-core.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/uv run --package nova-performance python -m uvicorn nova_performance.optimizer_engine:app --host 127.0.0.1 --port 8769
+Restart=on-failure
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nova-performance
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.nova
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=default.target

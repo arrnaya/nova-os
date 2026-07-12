@@ -1,0 +1,31 @@
+[Unit]
+Description=NOVA OS Utility Generator
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 -m nova_utility.main
+Restart=on-failure
+RestartSec=5
+User=%I
+WorkingDirectory=%h/.nova
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=%h/.nova/utilities %h/.nova/sandbox %h/.nova/logs
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=default.target

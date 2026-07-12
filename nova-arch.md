@@ -2386,3 +2386,152 @@ async def test_dangerous_intent_requires_confirmation():
 
 *NOVA OS — Built by Arrnaya | github.com/arrnaya*  
 *License: MIT | All components are open source*
+
+---
+
+## Phase 11 — Security Fortress
+
+### 11.1 Architecture Overview
+
+NOVA OS implements a **10-layer defense-in-depth security architecture**. No single layer is trusted; breach of one does not compromise the system.
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                    SECURITY FORTRESS                              │
+│                                                                   │
+│  Layer 1  │  Input Validation      — Schema, path traversal      │
+│  Layer 2  │  Authentication        — Session tokens, RBAC        │
+│  Layer 3  │  Authorization         — Capability-based access     │
+│  Layer 4  │  Sandbox               — seccomp-bpf, namespaces     │
+│  Layer 5  │  Encryption            — AES-256-GCM + ChaCha20      │
+│  Layer 6  │  Network Security      — TLS 1.3, egress filtering   │
+│  Layer 7  │  Integrity Monitoring  — File HMAC, tamper detection │
+│  Layer 8  │  Threat Detection      — Behavioral anomaly detection│
+│  Layer 9  │  Audit Logging         — Immutable SQLite trail      │
+│  Layer 10 │  Recovery              — Encrypted backup, rollback  │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+### 11.2 Crypto Guard
+
+The `crypto-guard` package provides hardened cryptographic primitives:
+
+| Primitive | Algorithm | Purpose |
+|---|---|---|
+| Symmetric encryption | AES-256-GCM + ChaCha20-Poly1305 | Dual-layer data encryption |
+| Key derivation | Argon2id (t=3, m=64MiB, p=4) | Password hashing |
+| Signing | Ed25519 | Update manifest signatures |
+| Hashing | BLAKE2b, SHA3-512 | Integrity verification |
+| Random | CSPRNG with entropy checks | Key generation |
+| Secure memory | Multi-pass zeroization | Secret cleanup |
+
+### 11.3 Crypto Wallet Protection
+
+Seven-layer protection for cryptocurrency assets:
+
+1. **Clipboard Guard** — Detects address swap attacks
+2. **Address Book** — Encrypted, checksum-validated addresses
+3. **Transaction Validator** — Gas analysis, infinite approval detection, contract verification
+4. **Phishing Detector** — Typosquatting, SSL validation, suspicious dApp detection
+5. **Extension Scanner** — Malicious browser extension detection
+6. **Sandbox** — Wallet app isolation via seccomp/namespace
+7. **Hardware Wallet Bridge** — Ledger/Trezor integration stub
+
+---
+
+## Phase 12 — Self-Upgrade System
+
+### 12.1 Architecture
+
+NOVA OS can upgrade its own code and AI models without manual intervention:
+
+| Component | Technology | Safety |
+|---|---|---|
+| Manifest | Ed25519-signed JSON | Cryptographic verification |
+| Download | HTTPS + streaming hash | SHA-256/BLAKE2b verification |
+| Snapshot | btrfs/ZFS/overlayfs | Atomic rollback on failure |
+| Health Check | Multi-phase validation | Automatic rollback if unhealthy |
+| Consent Gate | User confirmation | Critical updates require approval |
+
+### 12.2 REST API
+
+- `POST /upgrade/check` — Fetch and verify update manifest
+- `POST /upgrade/apply` — Perform full upgrade with snapshot
+- `POST /upgrade/rollback` — Rollback to previous snapshot
+- `GET /upgrade/status` — Current version and phase
+
+---
+
+## Phase 13 — Performance Optimizer
+
+### 13.1 Goals
+
+- **1000x performance** through intelligent resource management
+- Zero-downtime GPU/CPU scheduling
+- Thermal emergency protection
+- Automatic service recovery
+
+### 13.2 Subsystems
+
+| Subsystem | Function |
+|---|---|
+| GPU Manager | VRAM pressure assessment, model offloading |
+| CPU Scheduler | Affinity pinning, nice-value adjustment |
+| Memory Pressure | Swap detection, cache dropping, OOM prevention |
+| Thermal Guard | Temperature monitoring, emergency throttling |
+| Cache Optimizer | Screenshot buffer, vector store, Ollama cache trimming |
+| Model Tuner | Dynamic context/batch size based on load |
+
+---
+
+## Phase 14 — OS Awareness Engine
+
+### 14.1 Monitoring Scope
+
+NOVA OS continuously monitors its base Ubuntu 26.04 environment:
+
+- **Resources**: CPU, memory, disk, network, GPU (5s interval)
+- **Hardware**: Temperatures, fans, voltages (15s interval)
+- **Processes**: NOVA services, zombies, resource hogs (30s interval)
+- **Security**: Firewall, MAC, SSH config, failed logins, kernel hardening (5min interval)
+
+### 14.2 Integration
+
+OS state is injected into every LLM intent as `[CONTEXT]` — the AI knows exactly what the system is doing.
+
+---
+
+## Phase 15 — Utility Generator & Integration Manager
+
+### 15.1 Secure Utility Building
+
+NOVA OS can build new utilities on-demand within a sandboxed environment:
+- Code generation with security review
+- Sandboxed execution (seccomp, namespace, RLIMIT)
+- Automatic dependency analysis
+- Integrity verification before deployment
+
+### 15.2 Integration Manager
+
+Manages third-party integrations (email, cloud APIs, version control):
+- Encrypted credential storage
+- HMAC integrity verification
+- Scoped access control
+- Immutable audit logging
+- Secret rotation
+
+---
+
+## Appendix: Service Port Map
+
+| Service | Port | Protocol |
+|---|---|---|
+| nova-core | 8765 | HTTP + WebSocket |
+| nova-voice | 8766 | WebSocket |
+| nova-screen | 8767 | HTTP |
+| nova-exec | 8768 | HTTP |
+| nova-performance | 8769 | HTTP |
+| nova-upgrade | 8770 | HTTP |
+| ollama | 11434 | HTTP |
+
+*NOVA OS — Security First. Performance Second. Intelligence Always.*

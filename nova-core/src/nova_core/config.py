@@ -24,6 +24,11 @@ class Settings(BaseSettings):
     voice_port: int = Field(default=8766, description="WebSocket voice port")
     screen_port: int = Field(default=8767, description="Screen service port")
     exec_port: int = Field(default=8768, description="Execution service port")
+    utility_port: int = Field(default=8769, description="Utility generator service port")
+    core_port: int = Field(default=8765, description="FastAPI port for nova-core")
+    voice_port: int = Field(default=8766, description="WebSocket voice port")
+    screen_port: int = Field(default=8767, description="Screen service port")
+    exec_port: int = Field(default=8768, description="Execution service port")
 
     # AI backends
     ollama_host: str = Field(default="http://localhost:11434", description="Ollama API host")
@@ -64,6 +69,14 @@ class Settings(BaseSettings):
     allowed_cloud_data: list[str] = Field(default_factory=list, description="Allowed cloud data types")
     encrypt_context_store: bool = Field(default=True, description="Encrypt context store")
     audit_all_actions: bool = Field(default=True, description="Audit all actions")
+
+    # OS Awareness — refresh intervals in seconds
+    os_resource_interval: float = Field(default=5.0, description="Resource monitor refresh interval")
+    os_process_interval: float = Field(default=30.0, description="Process monitor refresh interval")
+    os_security_interval: float = Field(default=300.0, description="Security monitor refresh interval")
+    os_hardware_interval: float = Field(default=15.0, description="Hardware monitor refresh interval")
+    os_enable_security_checks: bool = Field(default=True, description="Enable security posture monitoring")
+    os_enable_hardware_checks: bool = Field(default=True, description="Enable hardware health monitoring")
 
     # Paths
     models_dir: Path = Field(default=Path("/opt/nova/models"), description="Models directory")

@@ -1,0 +1,65 @@
+[Unit]
+Description=NOVA OS Self-Upgrade Daemon — Atomic updates with rollback
+Documentation=https://github.com/arrnaya/nova-os
+After=network-online.target nova-core.service
+Wants=network-online.target nova-core.service
+
+[Service]
+Type=simple
+ExecStart=%h/.local/bin/uv run --package nova-core python -c "
+import asyncio
+import logging
+from datetime import datetime
+from nova_core.upgrade import UpgradeManager, UpdateChannel
+from nova_core.config import settings
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger('nova-upgrade')
+
+async def main():
+    manager = UpgradeManager(nova_home=settings.nova_home)
+    channel = UpdateChannel(settings.upgrade_channel if hasattr(settings, 'upgrade_channel') else 'stable')
+    check_interval = settings.upgrade_check_interval_hours if hasattr(settings, 'upgrade_check_interval_hours') else 24
+    
+    logger.info('NOVA Upgrade Daemon started (channel=%s, check_interval=%dh)', channel.value, check_interval)
+    
+    while True:
+        try:
+            manifest_url = settings.upgrade_manifest_url if hasattr(settings, 'upgrade_manifest_url') else 'https://updates.nova-os.io/manifest.json'
+            manifest = await manager.check_for_update(manifest_url, channel=channel)
+            if manifest:
+                logger.info('Update available: %s -> %s', manifest.source_version, manifest.target_version)
+                # Log the availability; actual upgrade requires explicit user consent
+                # The user can trigger the upgrade via the shell or API
+        except Exception as exc:
+            logger.warning('Update check failed: %s', exc)
+        
+        await asyncio.sleep(check_interval * 3600)
+
+asyncio.run(main())
+"
+Restart=on-failure
+RestartSec=300
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=nova-upgrade
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=%h/.nova %h/.config/nova /tmp
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=default.target

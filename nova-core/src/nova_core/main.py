@@ -18,10 +18,12 @@ from .intelligence.planner import TaskPlanner
 from .intelligence.router import ModelRouter
 from .memory.vector_store import VectorMemory
 from .memory.world_model import WorldModel
+from .os_awareness.state import SystemState
 from .security.audit import AuditLog
-from .router.intent import router as intent_router
 from .router.context import router as context_router
+from .router.intent import router as intent_router
 from .router.memory import router as memory_router
+from .router.os_awareness import router as os_awareness_router
 
 logger = logging.getLogger("nova_core")
 
@@ -37,15 +39,18 @@ async def lifespan(app: FastAPI):
     app.state.vector_memory = VectorMemory()
     app.state.screen_context = ScreenContext()
     app.state.audit_log = AuditLog()
+    app.state.os_awareness = SystemState()
 
-    # Start background screen context collection
+    # Start background loops
     asyncio.create_task(app.state.screen_context.run_loop())
+    asyncio.create_task(app.state.os_awareness.start())
 
     yield
 
     # Shutdown
     logger.info("Shutting down NOVA Core...")
     app.state.screen_context.stop()
+    await app.state.os_awareness.stop()
     app.state.world_model.close()
     app.state.audit_log.close()
 
@@ -69,6 +74,7 @@ app.add_middleware(
 app.include_router(intent_router, prefix="", tags=["intent"])
 app.include_router(context_router, prefix="", tags=["context"])
 app.include_router(memory_router, prefix="", tags=["memory"])
+app.include_router(os_awareness_router, prefix="", tags=["os-awareness"])
 
 
 async def _handle_intent(data: dict) -> dict:
@@ -81,6 +87,7 @@ async def _handle_intent(data: dict) -> dict:
         "screen": getattr(app.state.screen_context, "latest_description", ""),
         "clipboard": getattr(app.state.screen_context, "clipboard_content", ""),
         "active_window": getattr(app.state.screen_context, "active_window", ""),
+        "os_state": app.state.os_awareness.latest_snapshot.summary,
         "memory": await app.state.world_model.relevant_memories(text),
         "recent_files": await app.state.world_model.recent_files(),
     }

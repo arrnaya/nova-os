@@ -80,3 +80,40 @@ Each service is an independent Python package with:
 - Use `FastAPI` for HTTP services
 - Type hints everywhere
 - Docstrings for all public functions/classes
+
+
+## nova-performance Service
+
+### nova-performance REST API Endpoints
+- `GET /health` — Service health check
+- `GET /status` — Current performance status (CPU, GPU, RAM, thermal)
+- `GET /actions` — Recent optimization actions
+- `GET /snapshots` — Recent performance snapshots
+- `POST /optimize` — Manually trigger optimization cycle
+- `POST /cache/trim` — Manually trigger cache trimming
+- `POST /service/{name}/restart` — Restart a NOVA service
+- `GET /services` — List all monitored services
+
+### Service Communication
+- nova-performance → nova-core via HTTP (`http://localhost:8765/health`)
+- nova-performance → ollama (`http://localhost:11434/api/ps`)
+- nova-performance → systemd (`systemctl --user`)
+
+### Performance Settings (nova_performance.config.perf_settings)
+All performance optimizer settings are loaded from `nova_performance.config`:
+```python
+class PerformanceSettings:
+    service_port: int = 8769
+    poll_interval_sec: float = 2.0
+    enable_optimizer: bool = True
+    dry_run: bool = False
+    gpu_vram_warning_mb: int = 14336
+    gpu_vram_critical_mb: int = 15360
+    gpu_temp_warning_c: int = 78
+    gpu_temp_critical_c: int = 85
+    cpu_load_warning_pct: int = 85
+    cpu_load_critical_pct: int = 95
+    ram_warning_pct: int = 80
+    ram_critical_pct: int = 92
+    ram_min_free_mb: int = 4096
+```
