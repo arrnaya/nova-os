@@ -25,10 +25,7 @@ class Settings(BaseSettings):
     screen_port: int = Field(default=8767, description="Screen service port")
     exec_port: int = Field(default=8768, description="Execution service port")
     utility_port: int = Field(default=8769, description="Utility generator service port")
-    core_port: int = Field(default=8765, description="FastAPI port for nova-core")
-    voice_port: int = Field(default=8766, description="WebSocket voice port")
-    screen_port: int = Field(default=8767, description="Screen service port")
-    exec_port: int = Field(default=8768, description="Execution service port")
+    performance_port: int = Field(default=8770, description="Performance optimizer service port")
 
     # AI backends
     ollama_host: str = Field(default="http://localhost:11434", description="Ollama API host")

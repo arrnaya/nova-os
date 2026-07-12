@@ -6,15 +6,15 @@ This directory contains everything needed to create a **bootable NOVA OS install
 
 | Approach | Time | ISO Size | Description |
 |---|---|---|---|
-| **A. Autoinstall Remaster** (recommended) | ~15 min | ~3 GB | Injects autoinstall config into Ubuntu Server ISO. NOVA is installed on first boot. |
-| **B. Full Chroot Remaster** | ~60 min | ~8 GB | Customizes Ubuntu live filesystem directly. Everything pre-installed. |
+| **A. Autoinstall Remaster** (recommended) | ~15 min | ~6 GB | Injects autoinstall config into Ubuntu Desktop ISO. NOVA is installed on first boot. |
+| **B. Full Chroot Remaster** | ~60 min | ~10 GB | Customizes Ubuntu live filesystem directly. Everything pre-installed. |
 
 ---
 
 ## Approach A: Autoinstall Remaster (Recommended)
 
 This is the fastest and most reliable method. The ISO contains:
-- Ubuntu 26.04 Server base
+- Ubuntu 26.04 Desktop base
 - NOVA autoinstall configuration (`user-data` + `meta-data`)
 - NOVA source code payload (`nova-payload/`)
 - Modified GRUB menu with "Install NOVA OS" entries

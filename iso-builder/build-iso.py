@@ -53,6 +53,10 @@ NOVA_PAYLOAD_DIRS = [
     "nova-exec",
     "nova-screen",
     "nova-shell",
+    "nova-integration",
+    "nova-performance",
+    "nova-utility",
+    "crypto-guard",
     "docs",
     "Makefile",
     "README.md",
@@ -74,13 +78,13 @@ set default=0
 
 menuentry "Install NOVA OS (autoinstall)" {
     set gfxpayload=keep
-    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ console=ttyS0,115200n8 ---
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud\;s=/cdrom/nocloud/ console=ttyS0,115200n8 ---
     initrd  /casper/initrd
 }
 
 menuentry "Install NOVA OS (autoinstall, debug shell)" {
     set gfxpayload=keep
-    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ console=ttyS0,115200n8 debug-initrd ---
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud\;s=/cdrom/nocloud/ console=ttyS0,115200n8 debug-initrd ---
     initrd  /casper/initrd
 }
 """

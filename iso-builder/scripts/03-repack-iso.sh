@@ -64,7 +64,7 @@ inject_nova_config() {
     local payload_dir="$ISO_DIR/nova-payload"
     mkdir -p "$payload_dir"
 
-    local dirs=(config scripts nova-core nova-voice nova-exec nova-screen nova-shell docs Makefile README.md AGENT_SPEC.md)
+    local dirs=(config scripts nova-core nova-voice nova-exec nova-screen nova-shell nova-integration nova-performance nova-utility crypto-guard docs Makefile README.md AGENT_SPEC.md)
     local files=(install.sh)
 
     for d in "${dirs[@]}"; do
@@ -106,13 +106,13 @@ terminal_output serial
 
 menuentry "Install NOVA OS (autoinstall)" {
     set gfxpayload=keep
-    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ console=ttyS0,115200n8 ---
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud\;s=/cdrom/nocloud/ console=ttyS0,115200n8 ---
     initrd  /casper/initrd
 }
 
 menuentry "Install NOVA OS (autoinstall, debug shell)" {
     set gfxpayload=keep
-    linux   /casper/vmlinuz quiet autoinstall ds=nocloud;s=/cdrom/nocloud/ console=ttyS0,115200n8 debug-initrd ---
+    linux   /casper/vmlinuz quiet autoinstall ds=nocloud\;s=/cdrom/nocloud/ console=ttyS0,115200n8 debug-initrd ---
     initrd  /casper/initrd
 }
 '
@@ -149,24 +149,26 @@ sanitize_grub() {
     # Speed up automated installs / tests.
     sed -i 's/^set timeout=.*/set timeout=10/' "$grub_cfg"
 
-    # Ensure GRUB uses the serial console so headless/QEMU auto-boot works.
-    if ! grep -q "terminal_output serial" "$grub_cfg"; then
+    # Keep timeout short and auto-select the default entry for headless/QEMU
+    # installs.  Do NOT force GRUB's terminal to serial: Ubuntu 26.04's GRUB
+    # does not render its menu reliably on a serial-only terminal in QEMU
+    # -nographic mode, which causes the boot to hang at a blank screen.  The
+    # kernel still gets console=ttyS0 via the NOVA menuentry, so boot messages
+    # and installer logs are captured on the serial port once Linux starts.
+    NOVA_GRUB_HIDDEN_TIMEOUT="${NOVA_GRUB_HIDDEN_TIMEOUT:-1}"
+    if ! grep -q "^set timeout_style=" "$grub_cfg"; then
         local tmp_grub
         tmp_grub="$(mktemp)"
         {
-            echo "serial --unit=0 --speed=115200 --word=8 --parity=no --stop=1"
-            echo "terminal_output serial"
-            echo "set timeout_style=hidden"
+            if [[ "$NOVA_GRUB_HIDDEN_TIMEOUT" == "1" ]]; then
+                echo "set timeout_style=hidden"
+            fi
+            echo "set timeout=5"
             echo "set default=0"
             echo ""
             cat "$grub_cfg"
         } > "$tmp_grub"
         mv "$tmp_grub" "$grub_cfg"
-    fi
-
-    # Force hidden timeout/default even if the above block was skipped.
-    if ! grep -q "^set timeout_style=hidden" "$grub_cfg"; then
-        sed -i 's/^set timeout=.*/set timeout_style=hidden\nset timeout=5\nset default=0/' "$grub_cfg"
     fi
 
     log "GRUB sanitized"
@@ -182,20 +184,30 @@ fi
 
 # ─── Rebuild Squashfs ─────────────────────────────────────────────────────────
 
-log "Rebuilding squashfs ($SQUASHFS_IMG) with zstd compression..."
-# Rebuild as root so device nodes and special files in the live filesystem are
-# preserved. The generated file is chown'd back afterwards.
-if [[ "$EUID" -ne 0 ]]; then
-    sudo mksquashfs "$SQUASHFS_DIR" "$SQUASHFS_PATH" \
-        -comp zstd -Xcompression-level 15 \
-        -noappend -wildcards \
-        -e "boot/grub" -e "casper"
-    sudo chown "$(id -u):$(id -g)" "$SQUASHFS_PATH"
+NOVA_REBUILD_SQUASHFS="${NOVA_REBUILD_SQUASHFS:-1}"
+if [[ "$NOVA_REBUILD_SQUASHFS" == "0" && -f "$SQUASHFS_PATH" ]]; then
+    log "Skipping squashfs rebuild (NOVA_REBUILD_SQUASHFS=0 and $SQUASHFS_PATH exists)"
 else
-    mksquashfs "$SQUASHFS_DIR" "$SQUASHFS_PATH" \
-        -comp zstd -Xcompression-level 15 \
-        -noappend -wildcards \
-        -e "boot/grub" -e "casper"
+    log "Rebuilding squashfs ($SQUASHFS_IMG) with zstd compression..."
+    # Rebuild as root so device nodes and special files in the live filesystem are
+    # preserved. The generated file is chown'd back afterwards.
+    # Limit mksquashfs parallelism to keep memory usage bounded (each thread
+    # allocates compression buffers for the block queue).
+    MKSQUASHFS_PROC_LIMIT="${MKSQUASHFS_PROC_LIMIT:-6}"
+    if [[ "$EUID" -ne 0 ]]; then
+        sudo mksquashfs "$SQUASHFS_DIR" "$SQUASHFS_PATH" \
+            -comp zstd -Xcompression-level 15 \
+            -processors "$MKSQUASHFS_PROC_LIMIT" \
+            -noappend -wildcards \
+            -e "boot/grub" -e "casper"
+        sudo chown "$(id -u):$(id -g)" "$SQUASHFS_PATH"
+    else
+        mksquashfs "$SQUASHFS_DIR" "$SQUASHFS_PATH" \
+            -comp zstd -Xcompression-level 15 \
+            -processors "$MKSQUASHFS_PROC_LIMIT" \
+            -noappend -wildcards \
+            -e "boot/grub" -e "casper"
+    fi
 fi
 
 # Remove the original squashfs backup created by 01-extract-iso.sh so it
@@ -278,33 +290,43 @@ find . -type f -not -path './md5sum.txt' -not -path './boot.catalog' \
 cd - >/dev/null
 
 # ─── Build ISO ────────────────────────────────────────────────────────────────
+#
+# Ubuntu 26.04 Desktop ISOs use a complex boot record
+# (El Torito + MBR protective-msdos-label grub2-mbr + GPT). Rebuilding from
+# scratch with xorriso -as mkisofs loses that structure and the resulting ISO
+# hangs at "Booting from DVD/CD..." in BIOS/SeaBIOS. We therefore overlay our
+# changes onto the original ISO and replay the boot-image commands so the
+# original boot record is preserved.
 
 log "Building bootable ISO: $OUTPUT_ISO"
 mkdir -p "$(dirname "$OUTPUT_ISO")"
 
-VOLID="NOVA OS ${NOVA_VERSION} ${NOVA_ARCH}"
+BASE_ISO_NAME="${BASE_ISO_NAME:-}"
+if [[ -z "$BASE_ISO_NAME" ]]; then
+    fail "BASE_ISO_NAME not recorded in $META_FILE; cannot overlay without original ISO"
+fi
+ORIGINAL_ISO="$PROJECT_ROOT/iso-builder/cache/$BASE_ISO_NAME"
+[[ -f "$ORIGINAL_ISO" ]] || fail "Original base ISO not found: $ORIGINAL_ISO"
 
-XORRISO_CMD=(
-    xorriso -as mkisofs
-    -iso-level 3
-    -full-iso9660-filenames
-    -volid "$VOLID"
-    -eltorito-boot "$ELTORITO_IMG"
-    -no-emul-boot -boot-load-size 4 -boot-info-table
-    --eltorito-catalog "$BOOT_CATALOG"
-)
-
-if [[ -n "${EFI_IMG:-}" && -f "$ISO_DIR/$EFI_IMG" ]]; then
-    XORRISO_CMD+=(
-        -eltorito-alt-boot
-        -e "$EFI_IMG"
-        -no-emul-boot -isohybrid-gpt-basdat
-    )
+# Preserve the original ISO volume id. Ubuntu 26.04 Desktop embeds a GRUB
+# config in its boot image that searches for the ISO filesystem by this
+# label (e.g. "Ubuntu 26.04 amd64"). Changing the volume id breaks that
+# search, so GRUB falls back to the embedded config and boots the original
+# Ubuntu desktop instead of our NOVA autoinstall menu.
+VOLID="$(isoinfo -d -i "$ORIGINAL_ISO" 2>/dev/null | awk -F': ' '/^Volume id/{print $2}')"
+if [[ -z "$VOLID" ]]; then
+    VOLID="NOVA_OS_${NOVA_VERSION}_${NOVA_ARCH}"
+    warn "Could not detect original volume id; using $VOLID (boot may fail)"
 fi
 
-XORRISO_CMD+=(-output "$OUTPUT_ISO" "$ISO_DIR")
-
-"${XORRISO_CMD[@]}"
+xorriso \
+    -indev "$ORIGINAL_ISO" \
+    -outdev "$OUTPUT_ISO" \
+    -volid "$VOLID" \
+    -boot_image any replay \
+    -map "$ISO_DIR" / \
+    -changes_pending yes \
+    2>&1 | tee -a /tmp/xorriso-overlay.log
 
 log "✓ ISO created: $OUTPUT_ISO"
 

@@ -129,44 +129,15 @@ chroot "$ROOTFS" apt-get install -y --no-install-recommends \
     }
 
 # ─── NVIDIA + CUDA ────────────────────────────────────────────────────────────
+# NOTE: NVIDIA drivers are NOT pre-installed in the squashfs.  Pre-installing
+# them here caused Subiquity's in-target kernel installation to fail because
+# nvidia-dkms tried to build modules for the kernel being installed, and the
+# daily ISO signing key was not available.  NVIDIA/CUDA setup is performed on
+# first boot by /opt/nova/payload/scripts/nova-installer.sh, which detects an
+# NVIDIA GPU and installs the correct driver version for the running kernel.
+# This also makes the installer work on CPU-only systems and VMs.
 
-log "Installing NVIDIA driver $NVIDIA_VERSION and CUDA $CUDA_VERSION..."
-
-KEYRING_DEB="cuda-keyring_1.1-1_all.deb"
-if chroot "$ROOTFS" wget -q "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/$KEYRING_DEB" -O "/tmp/$KEYRING_DEB"; then
-    chroot "$ROOTFS" dpkg -i "/tmp/$KEYRING_DEB" || true
-
-    # The cuda-keyring package already drops a signed source file.
-    # Only create a fallback entry if it is missing for some reason.
-    if ! ls "$ROOTFS/etc/apt/sources.list.d"/cuda*.list >/dev/null 2>&1; then
-        cat > "$ROOTFS/etc/apt/sources.list.d/cuda.list" <<EOF
-deb [signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/ /
-EOF
-    fi
-
-    chroot "$ROOTFS" apt-get update
-
-    apt_install_with_fallbacks "NVIDIA/CUDA stack" \
-        "nvidia-driver-${NVIDIA_VERSION}" \
-        "nvidia-utils-${NVIDIA_VERSION}" \
-        "cuda-toolkit-${CUDA_VERSION}" \
-        "libcudnn9-cuda-${CUDA_VERSION%%-*}"
-else
-    warn "Could not download CUDA keyring; skipping NVIDIA/CUDA installation"
-fi
-
-# Blacklist nouveau
-cat > "$ROOTFS/etc/modprobe.d/blacklist-nouveau.conf" <<'EOF'
-blacklist nouveau
-options nouveau modeset=0
-EOF
-
-# CUDA env
-cat > "$ROOTFS/etc/profile.d/cuda.sh" <<'EOF'
-# CUDA environment for NOVA OS
-export PATH=/usr/local/cuda/bin:${PATH}
-export LD_LIBRARY_PATH=/usr/local/cuda/lib64:${LD_LIBRARY_PATH}
-EOF
+log "Skipping NVIDIA/CUDA pre-install in chroot (installed on first boot if GPU present)"
 
 # ─── Wayland + Hyprland ───────────────────────────────────────────────────────
 
@@ -190,7 +161,7 @@ command = "Hyprland"
 user = "nova"
 EOF
 
-chroot "$ROOTFS" systemctl enable greetd || warn "Could not enable greetd"
+systemctl --root="$ROOTFS" enable greetd || warn "Could not enable greetd"
 
 # ─── Python Stack ─────────────────────────────────────────────────────────────
 
@@ -219,7 +190,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
 mkdir -p "$ROOTFS/opt/nova/src"
-for subdir in nova-core nova-voice nova-screen nova-exec nova-shell; do
+for subdir in nova-core nova-voice nova-screen nova-exec nova-shell nova-integration nova-performance nova-utility crypto-guard; do
     if [[ -d "$PROJECT_ROOT/$subdir" ]]; then
         rm -rf "$ROOTFS/opt/nova/src/$subdir"
         cp -a "$PROJECT_ROOT/$subdir" "$ROOTFS/opt/nova/src/"
@@ -233,6 +204,96 @@ for subdir in config scripts docs; do
 done
 [[ -f "$PROJECT_ROOT/install.sh" ]] && cp -a "$PROJECT_ROOT/install.sh" "$ROOTFS/opt/nova/"
 [[ -f "$PROJECT_ROOT/Makefile" ]] && cp -a "$PROJECT_ROOT/Makefile" "$ROOTFS/opt/nova/"
+
+# ─── Install NOVA Python Packages Inside Chroot ─────────────────────────────────
+
+log "Installing NOVA Python services into /opt/nova/venv..."
+
+NOVA_SERVICES=(
+    "nova-core"
+    "nova-voice"
+    "nova-screen"
+    "nova-exec"
+    "nova-shell"
+    "nova-integration"
+    "nova-performance"
+    "nova-utility"
+    "crypto-guard"
+)
+
+if [[ -x "$ROOTFS/opt/nova/venv/bin/pip" ]]; then
+    for svc in "${NOVA_SERVICES[@]}"; do
+        if [[ -f "$ROOTFS/opt/nova/src/$svc/pyproject.toml" ]]; then
+            log "  Installing $svc..."
+            if chroot "$ROOTFS" /opt/nova/venv/bin/pip install -e "/opt/nova/src/$svc[all]" 2>/dev/null; then
+                continue
+            fi
+            warn "Could not install $svc with [all]; trying without extras"
+            if ! chroot "$ROOTFS" /opt/nova/venv/bin/pip install -e "/opt/nova/src/$svc"; then
+                warn "Failed to install $svc"
+            fi
+        fi
+    done
+fi
+
+# ─── Install NOVA systemd Units ─────────────────────────────────────────────────
+
+log "Installing NOVA systemd service units..."
+
+SYSTEMD_SRC="$PROJECT_ROOT/config/systemd"
+SYSTEMD_DST="$ROOTFS/etc/systemd/system"
+NOVA_USER="nova"
+NOVA_UID="1000"
+if [[ -d "$SYSTEMD_SRC" ]]; then
+    mkdir -p "$SYSTEMD_DST"
+    for unit in "$SYSTEMD_SRC/"*.service; do
+        [[ -f "$unit" ]] || continue
+        unit_name="$(basename "$unit")"
+        cp -a "$unit" "$SYSTEMD_DST/$unit_name"
+        # Instantiate template specifiers for the NOVA user so the units work
+        # as concrete system services rather than requiring a systemd instance.
+        sed -i \
+            -e "s/%i/$NOVA_USER/g" \
+            -e "s/%I/$NOVA_USER/g" \
+            -e "s/%U/$NOVA_UID/g" \
+            -e "s|%h|/home/$NOVA_USER|g" \
+            "$SYSTEMD_DST/$unit_name"
+        # Some units rely on uv from ~/.local/bin; rewrite to use the NOVA venv
+        # so the services work on a fresh install without per-user uv setup.
+        sed -i \
+            -e "s|%h/.local/bin/uv run --package [^ ]* |/opt/nova/venv/bin/python |g" \
+            -e "s|%h/.local/bin/uv run --package [^ ]*\b|/opt/nova/venv/bin/python|g" \
+            "$SYSTEMD_DST/$unit_name"
+    done
+    # Use --root so symlinks are created in the chroot without requiring a
+    # running systemd D-Bus bus inside the chroot.
+    systemctl --root="$ROOTFS" daemon-reload || true
+    for unit in "$SYSTEMD_DST/"*.service; do
+        unit_name="$(basename "$unit")"
+        systemctl --root="$ROOTFS" enable "$unit_name" || warn "Could not enable $unit_name"
+    done
+fi
+
+# Systemd unit that runs the NOVA first-boot installer once.  This is more
+# reliable than relying on cloud-init runcmd because Subiquity disables
+# cloud-init after autoinstall.
+cat > "$SYSTEMD_DST/nova-firstboot.service" <<'EOF'
+[Unit]
+Description=NOVA OS First-Boot Installer
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=!/opt/nova/.first-boot-done
+
+[Service]
+Type=oneshot
+ExecStart=/opt/nova/payload/bin/nova-firstboot
+ExecStartPost=/bin/rm -f /opt/nova/.first-boot
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+EOF
+systemctl --root="$ROOTFS" enable nova-firstboot.service || warn "Could not enable nova-firstboot.service"
 
 # ─── System Configuration ─────────────────────────────────────────────────────
 
@@ -288,21 +349,36 @@ if ! command -v ollama &>/dev/null; then
     curl -fsSL https://ollama.com/install.sh | sh || true
 fi
 
-echo "Downloading AI models in the background..."
-(
-    ollama pull llama3.3:70b-instruct-q4_K_M || true
-    ollama pull llama3.2:3b-instruct-q8_0 || true
-    ollama pull qwen2.5-coder:32b-instruct-q4_K_M || true
-    ollama pull llava:34b-v1.6-q4_K_M || true
-    ollama pull nomic-embed-text || true
-) &
+# NOTE: Large AI model downloads are intentionally NOT run automatically on
+# first boot.  Pulling ~80 GB of models in the background can exhaust disk
+# space, saturate network links, and cause OOM on memory-constrained systems.
+# Users can pull models on demand with the helper script below.
+cat > "$HOME/.nova/pull-models.sh" <<'PULLEOF'
+#!/usr/bin/env bash
+# Pull the default NOVA OS AI model set (~80 GB).
+# Run this when you are ready to download models.
+set -euo pipefail
+for model in \
+    llama3.3:70b-instruct-q4_K_M \
+    llama3.2:3b-instruct-q8_0 \
+    qwen2.5-coder:32b-instruct-q4_K_M \
+    llava:34b-v1.6-q4_K_M \
+    nomic-embed-text; do
+    echo "Pulling $model..."
+    ollama pull "$model"
+done
+echo "All models pulled."
+PULLEOF
+chmod +x "$HOME/.nova/pull-models.sh"
+echo "AI model downloads skipped. Run ~/.nova/pull-models.sh to download ~80 GB of models when ready."
 
 if [[ -d /opt/nova/src ]]; then
     echo "Installing NOVA services..."
-    /opt/nova/venv/bin/pip install -e /opt/nova/src/nova-core 2>/dev/null || true
-    /opt/nova/venv/bin/pip install -e /opt/nova/src/nova-voice 2>/dev/null || true
-    /opt/nova/venv/bin/pip install -e /opt/nova/src/nova-exec 2>/dev/null || true
-    /opt/nova/venv/bin/pip install -e /opt/nova/src/nova-shell 2>/dev/null || true
+    for svc in nova-core nova-voice nova-screen nova-exec nova-shell nova-integration nova-performance nova-utility crypto-guard; do
+        if [[ -f /opt/nova/src/$svc/pyproject.toml ]]; then
+            /opt/nova/venv/bin/pip install -e "/opt/nova/src/$svc" 2>/dev/null || true
+        fi
+    done
 fi
 
 systemctl --user enable pipewire pipewire-pulse wireplumber 2>/dev/null || true

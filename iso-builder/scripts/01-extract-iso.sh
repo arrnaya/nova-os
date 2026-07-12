@@ -44,6 +44,10 @@ if [[ -f "$EXTRACT_DIR/casper/filesystem.squashfs" ]]; then
     # Legacy / desktop ISO layout
     SQUASHFS_IMG="$EXTRACT_DIR/casper/filesystem.squashfs"
     SQUASHFS_MANIFEST="casper/filesystem.manifest"
+elif [[ -f "$EXTRACT_DIR/casper/minimal.squashfs" ]]; then
+    # Ubuntu 26.04 Desktop ISO layout (base layer)
+    SQUASHFS_IMG="$EXTRACT_DIR/casper/minimal.squashfs"
+    SQUASHFS_MANIFEST="casper/minimal.manifest"
 elif [[ -f "$EXTRACT_DIR/casper/ubuntu-server-minimal.squashfs" ]]; then
     # Ubuntu 26.04 Server ISO layout (base layer)
     SQUASHFS_IMG="$EXTRACT_DIR/casper/ubuntu-server-minimal.squashfs"

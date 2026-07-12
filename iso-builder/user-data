@@ -13,8 +13,11 @@ autoinstall:
   identity:
     realname: "NOVA User"
     username: nova
-    password: "$6$rounds=4096$novasalt$XqF8xVW2jR7yK3mP9nQ5sT1uV4wX6yZ8aB0cD2eF4gH6iJ8kL0mN2oP4qR6sT8uV0wX2yZ4aB6cD8eF0gH2iJ4"
     hostname: nova-os
+    password: "$6$rounds=4096$novasalt$XqF8xVW2jR7yK3mP9nQ5sT1uV4wX6yZ8aB0cD2eF4gH6iJ8kL0mN2oP4qR6sT8uV0wX2yZ4aB6cD8eF0gH2iJ4"
+
+  ssh:
+    install-server: true
 
   proxy: ""
 
@@ -25,11 +28,11 @@ autoinstall:
         size: largest
 
   source:
-    id: ubuntu-server
-    search_drivers: true
+    id: ubuntu-server-minimal
+    search_drivers: false
 
   drivers:
-    install: true
+    install: false
 
   oem:
     install: false
@@ -54,6 +57,12 @@ autoinstall:
     - curtin in-target -- pro config set apt_news=false 2>/dev/null || true
     - curtin in-target -- sed -i 's/^GRUB_TIMEOUT=.*/GRUB_TIMEOUT=2/' /etc/default/grub
     - curtin in-target -- update-grub
+    # Enable passwordless sudo for the nova user so automated tests and
+    # headless first-boot scripts can run without an interactive password.
+    - curtin in-target -- bash -c 'echo "nova ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/nova && chmod 440 /etc/sudoers.d/nova'
+    # Subiquity disables cloud-init after install, but we need it to run the
+    # first-boot runcmd/write_files. Remove the disable marker from the target.
+    - curtin in-target -- rm -f /etc/cloud/cloud-init.disabled
 
   shutdown: reboot
 
@@ -68,6 +77,8 @@ autoinstall:
     - echo "--- /run/dbus ---"; ls -la /run/dbus/ 2>&1 || true
     - echo "--- netplan apply manual ---"; netplan apply 2>&1 || true
     - echo "--- subiquity debug log ---"; tail -n 200 /var/log/installer/subiquity-server-debug.log 2>/dev/null || true
+    - echo "--- curtin install log ---"; tail -n 200 /var/log/installer/curtin-install.log 2>/dev/null || true
+    - echo "--- curtin error tar ---"; tar -tzf /var/log/installer/curtin-error-logs.tar.gz 2>/dev/null || true
     - echo "--- crash reports ---"; for f in /var/crash/*.crash; do echo "--- $f ---"; cat "$f" 2>/dev/null || true; done
     - echo "=== End failure dump ==="
 

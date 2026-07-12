@@ -26,11 +26,14 @@ chmod +x "$INSTALLER"
 "$INSTALLER" >> "$LOG_FILE" 2>&1
 EXIT_CODE=$?
 
+# Log to serial console as well so headless VM tests can detect completion.
+log_serial() { echo "$*" | tee /dev/ttyS0 2>/dev/null || echo "$*"; }
+
 if [[ $EXIT_CODE -eq 0 ]]; then
     touch "$FLAG_FILE"
-    echo "NOVA OS first-boot installation completed successfully."
+    log_serial "NOVA OS first-boot installation completed successfully."
 else
-    echo "ERROR: NOVA OS first-boot installation failed with exit code $EXIT_CODE" >&2
-    echo "Check the log at $LOG_FILE for details."
+    log_serial "ERROR: NOVA OS first-boot installation failed with exit code $EXIT_CODE"
+    log_serial "Check the log at $LOG_FILE for details."
     exit $EXIT_CODE
 fi

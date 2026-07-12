@@ -114,19 +114,19 @@ If you need fine-grained control, use the shell scripts:
 cd iso-builder
 mkdir -p cache
 
-# Download Ubuntu 26.04 Server ISO
+# Download Ubuntu 26.04 Desktop ISO
 wget -P cache \
-    https://releases.ubuntu.com/26.04/ubuntu-26.04-live-server-amd64.iso
+    https://releases.ubuntu.com/26.04/ubuntu-26.04-desktop-amd64.iso
 
 # Verify checksum
-wget -qO- https://releases.ubuntu.com/26.04/SHA256SUMS | grep "ubuntu-26.04-live-server-amd64.iso" | sha256sum -c -
+wget -qO- https://releases.ubuntu.com/26.04/SHA256SUMS | grep "ubuntu-26.04-desktop-amd64.iso" | sha256sum -c -
 ```
 
 #### Step 2: Extract ISO
 
 ```bash
 ./scripts/01-extract-iso.sh \
-    cache/ubuntu-26.04-live-server-amd64.iso \
+    cache/ubuntu-26.04-desktop-amd64.iso \
     /tmp/nova-iso-build/iso
 ```
 
@@ -450,7 +450,7 @@ sudo apt install -y xorriso isolinux grub-pc-bin mtools
 ```
 
 #### "SHA-256 checksum mismatch"
-- The downloaded ISO may be corrupted. Delete `cache/ubuntu-26.04-live-server-amd64.iso` and re-run.
+- The downloaded ISO may be corrupted. Delete `cache/ubuntu-26.04-desktop-amd64.iso` and re-run.
 - Or use `--skip-checksum` to bypass (not recommended for production).
 
 #### "No space left on device"
@@ -464,7 +464,7 @@ df -h  # Check available space
 #### ISO extraction fails with mount errors
 ```bash
 # Try the xorriso fallback (build-iso.py does this automatically)
-xorriso -osirrox on -indev cache/ubuntu-26.04-live-server-amd64.iso -extract / /tmp/nova-iso-extract
+xorriso -osirrox on -indev cache/ubuntu-26.04-desktop-amd64.iso -extract / /tmp/nova-iso-extract
 ```
 
 ### Flashing Issues

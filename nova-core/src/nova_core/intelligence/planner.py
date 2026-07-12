@@ -24,13 +24,6 @@ from .agents import (
     SearchAgent,
     UtilityAgent,
 )
-    AppControlAgent,
-    BrowserAgent,
-    CodeAgent,
-    EmailAgent,
-    FileAgent,
-    SearchAgent,
-)
 from .router import ModelRouter, ModelTier
 from .safety import SafetyLayer
 
@@ -73,22 +66,6 @@ class TaskPlanner:
         "code": ["code", "script", "python", "run", "execute", "debug", "program", "function", "import"],
         "search": ["search", "find", "look up", "what is", "who is", "where", "when", "how to"],
         "utility": ["create a script", "make a script", "generate a script", "systemd service", "systemd timer", "cron job", "desktop entry", "install script", "create utility", "utility"],
-    }
-        "file": FileAgent,
-        "browser": BrowserAgent,
-        "app_control": AppControlAgent,
-        "email": EmailAgent,
-        "code": CodeAgent,
-        "search": SearchAgent,
-    }
-
-    INTENT_PATTERNS = {
-        "file": ["file", "open", "save", "find", "search for", "create", "document", "pdf", "read", "write"],
-        "browser": ["browse", "web", "website", "url", "internet", "online", "search the web", "google", "duckduckgo"],
-        "app_control": ["open", "launch", "close", "quit", "switch to", "focus", "volume", "brightness", "click", "type"],
-        "email": ["email", "mail", "send", "message", "draft", "reply", "forward", "inbox"],
-        "code": ["code", "script", "python", "run", "execute", "debug", "program", "function", "import"],
-        "search": ["search", "find", "look up", "what is", "who is", "where", "when", "how to"],
     }
 
     def __init__(self) -> None:

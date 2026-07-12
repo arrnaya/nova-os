@@ -145,6 +145,20 @@ main() {
     log "Log file: $LOG_FILE"
     log ""
 
+    # Model downloads are disabled by default to avoid exhausting disk space,
+    # network bandwidth, and RAM during first boot.  Set NOVA_PULL_MODELS=1
+    # (e.g. via a drop-in override for nova-model-pull.service) to enable the
+    # ~80 GB download on first boot.
+    if [[ "${NOVA_PULL_MODELS:-0}" != "1" ]]; then
+        log "Automatic model download is disabled."
+        log "Run the following to download models when ready:"
+        log "  NOVA_PULL_MODELS=1 /opt/nova/payload/bin/nova-model-pull"
+        log "or pull individual models with: ollama pull <model-name>"
+        log ""
+        log "✓ Model pull service complete (no models downloaded)."
+        return 0
+    fi
+
     wait_for_ollama
     pull_models
     setup_nova_brain
