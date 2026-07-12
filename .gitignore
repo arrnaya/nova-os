@@ -1,0 +1,22 @@
+# Build artifacts
+*.iso
+*.iso.sha256
+iso-builder/cache/
+iso-builder/work/
+iso-builder/build/
+
+# Temporary build directories
+/tmp/nova-iso-build/
+
+# Python artifacts
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+
+# Editor / OS
+.DS_Store
+*.swp
+*~

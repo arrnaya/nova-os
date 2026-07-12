@@ -7,12 +7,21 @@ set -euo pipefail
 ROOTFS="${1:-}"
 NOVA_VERSION="${2:-1.0.0}"
 UBUNTU_CODENAME="${UBUNTU_CODENAME:-resolute}"
-PYTHON_VERSION="${PYTHON_VERSION:-3.13}"
-NVIDIA_VERSION="${NVIDIA_VERSION:-570}"
-CUDA_VERSION="${CUDA_VERSION:-12-4}"
+
+# Auto-select sensible defaults for Ubuntu 26.04 (Resolute)
+if [[ "$UBUNTU_CODENAME" == "resolute" ]]; then
+    PYTHON_VERSION="${PYTHON_VERSION:-3.14}"
+    NVIDIA_VERSION="${NVIDIA_VERSION:-570}"
+    CUDA_VERSION="${CUDA_VERSION:-13-3}"
+else
+    PYTHON_VERSION="${PYTHON_VERSION:-3.13}"
+    NVIDIA_VERSION="${NVIDIA_VERSION:-570}"
+    CUDA_VERSION="${CUDA_VERSION:-12-4}"
+fi
 
 log() { echo "[$(date '+%H:%M:%S')] $*"; }
 fail() { echo "[ERROR] $*" >&2; exit 1; }
+warn() { echo "[WARN] $*" >&2; }
 
 [[ -n "$ROOTFS" ]] || fail "Usage: $0 <squashfs-dir> [version]"
 [[ -d "$ROOTFS" ]] || fail "Rootfs directory not found: $ROOTFS"
@@ -21,8 +30,10 @@ fail() { echo "[ERROR] $*" >&2; exit 1; }
 
 log "Preparing chroot environment..."
 
-# Copy DNS resolution
-rm -f "$ROOTFS/etc/resolv.conf"
+# Copy DNS resolution (handle symlink)
+if [[ -L "$ROOTFS/etc/resolv.conf" ]] || [[ -f "$ROOTFS/etc/resolv.conf" ]]; then
+    rm -f "$ROOTFS/etc/resolv.conf"
+fi
 cp /etc/resolv.conf "$ROOTFS/etc/resolv.conf"
 
 # Mount virtual filesystems
@@ -42,9 +53,41 @@ cleanup() {
 }
 trap cleanup EXIT
 
+# ─── Helpers ──────────────────────────────────────────────────────────────────
+
+# Try to install packages; on failure try fallbacks one-by-one.
+apt_install_with_fallbacks() {
+    local label="$1"
+    shift
+    local primary=("$@")
+
+    log "Installing $label..."
+    if chroot "$ROOTFS" apt-get install -y --no-install-recommends "${primary[@]}"; then
+        return 0
+    fi
+
+    warn "Primary $label package set failed; trying fallbacks individually"
+    local pkg
+    for pkg in "$@"; do
+        # Skip versioned metapackages that clearly don't exist for this release
+        case "$pkg" in
+            cuda-toolkit-12-4) pkg="cuda-toolkit-13-3" ;;
+            libcudnn9-cuda-12) pkg="libcudnn9-cuda-13" ;;
+            rofi-wayland)      pkg="rofi" ;;
+        esac
+        chroot "$ROOTFS" apt-get install -y --no-install-recommends "$pkg" || warn "Could not install $pkg"
+    done
+}
+
 # ─── APT Configuration ────────────────────────────────────────────────────────
 
 log "Configuring APT sources for Ubuntu 26.04 ($UBUNTU_CODENAME)..."
+
+# Ubuntu 26.04 ships DEB822-format sources in /etc/apt/sources.list.d/*.sources
+# and may include a file:/cdrom entry. Remove them so our sources.list is authoritative.
+rm -f "$ROOTFS/etc/apt/sources.list.d"/*.sources
+rm -f "$ROOTFS/etc/apt/sources.list.d"/*.list
+rm -f "$ROOTFS/etc/apt/sources.list"/*
 
 cat > "$ROOTFS/etc/apt/sources.list" <<EOF
 # NOVA OS APT sources — Ubuntu 26.04 LTS
@@ -55,9 +98,6 @@ deb http://archive.ubuntu.com/ubuntu ${UBUNTU_CODENAME}-backports main restricte
 EOF
 
 mkdir -p "$ROOTFS/etc/apt/sources.list.d"
-cat > "$ROOTFS/etc/apt/sources.list.d/cuda.list" <<EOF
-deb [signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/ /
-EOF
 
 # ─── Base Packages ────────────────────────────────────────────────────────────
 
@@ -77,22 +117,36 @@ chroot "$ROOTFS" apt-get install -y --no-install-recommends \
     jq unzip sqlite3 \
     fonts-inter fonts-jetbrains-mono \
     network-manager openssh-server rsync htop \
-    linux-firmware \
-    gnupg ca-certificates
+    linux-firmware locales \
+    gnupg ca-certificates || {
+        warn "Base package install had errors; continuing with available packages"
+    }
 
 # ─── NVIDIA + CUDA ────────────────────────────────────────────────────────────
 
 log "Installing NVIDIA driver $NVIDIA_VERSION and CUDA $CUDA_VERSION..."
 
-KEYRING_DEB="cuda-keyring_1.1-1_amd64.deb"
-chroot "$ROOTFS" wget -q "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/$KEYRING_DEB" -O "/tmp/$KEYRING_DEB"
-chroot "$ROOTFS" dpkg -i "/tmp/$KEYRING_DEB"
-chroot "$ROOTFS" apt-get update
+KEYRING_DEB="cuda-keyring_1.1-1_all.deb"
+if chroot "$ROOTFS" wget -q "https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/$KEYRING_DEB" -O "/tmp/$KEYRING_DEB"; then
+    chroot "$ROOTFS" dpkg -i "/tmp/$KEYRING_DEB" || true
 
-chroot "$ROOTFS" apt-get install -y --no-install-recommends \
-    "nvidia-driver-${NVIDIA_VERSION}" \
-    "cuda-toolkit-${CUDA_VERSION}" \
-    libcudnn9-cuda-12
+    # The cuda-keyring package already drops a signed source file.
+    # Only create a fallback entry if it is missing for some reason.
+    if ! ls "$ROOTFS/etc/apt/sources.list.d"/cuda*.list >/dev/null 2>&1; then
+        cat > "$ROOTFS/etc/apt/sources.list.d/cuda.list" <<EOF
+deb [signed-by=/usr/share/keyrings/cuda-archive-keyring.gpg] https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2604/x86_64/ /
+EOF
+    fi
+
+    chroot "$ROOTFS" apt-get update
+
+    apt_install_with_fallbacks "NVIDIA/CUDA stack" \
+        "nvidia-driver-${NVIDIA_VERSION}" \
+        "cuda-toolkit-${CUDA_VERSION}" \
+        "libcudnn9-cuda-${CUDA_VERSION%%-*}"
+else
+    warn "Could not download CUDA keyring; skipping NVIDIA/CUDA installation"
+fi
 
 # Blacklist nouveau
 cat > "$ROOTFS/etc/modprobe.d/blacklist-nouveau.conf" <<'EOF'
@@ -111,7 +165,7 @@ EOF
 
 log "Installing Wayland compositor and tools..."
 
-chroot "$ROOTFS" apt-get install -y --no-install-recommends \
+apt_install_with_fallbacks "Wayland/Hyprland stack" \
     hyprland hyprpaper hyprlock hypridle \
     waybar rofi-wayland wl-clipboard \
     foot mako-notifier libnotify-bin \
@@ -129,24 +183,49 @@ command = "Hyprland"
 user = "nova"
 EOF
 
-chroot "$ROOTFS" systemctl enable greetd
+chroot "$ROOTFS" systemctl enable greetd || warn "Could not enable greetd"
 
 # ─── Python Stack ─────────────────────────────────────────────────────────────
 
 log "Setting up Python stack..."
 
-chroot "$ROOTFS" bash -c 'curl -LsSf https://astral.sh/uv/install.sh | UV_INSTALL_DIR=/usr/local/bin sh'
+chroot "$ROOTFS" bash -c 'curl -LsSf https://astral.sh/uv/install.sh | UV_INSTALL_DIR=/usr/local/bin sh' || warn "uv installation failed"
 
-chroot "$ROOTFS" "python${PYTHON_VERSION}" -m venv /opt/nova/venv
-chroot "$ROOTFS" /opt/nova/venv/bin/pip install --upgrade pip setuptools wheel
+chroot "$ROOTFS" "python${PYTHON_VERSION}" -m venv /opt/nova/venv || warn "Could not create /opt/nova/venv"
+if [[ -x "$ROOTFS/opt/nova/venv/bin/pip" ]]; then
+    chroot "$ROOTFS" /opt/nova/venv/bin/pip install --upgrade pip setuptools wheel || true
 
-# Pre-install core deps
-chroot "$ROOTFS" /opt/nova/venv/bin/pip install \
-    "fastapi>=0.115" "uvicorn[standard]" "websockets>=14" \
-    "pydantic>=2.10" "pydantic-settings>=2.7" \
-    "httpx>=0.28" "numpy>=2.2" "pillow>=11" \
-    "sqlalchemy>=2.0" "chromadb>=0.6" \
-    "langchain>=0.3" "langgraph>=0.2"
+    # Pre-install core deps
+    chroot "$ROOTFS" /opt/nova/venv/bin/pip install \
+        "fastapi>=0.115" "uvicorn[standard]" "websockets>=14" \
+        "pydantic>=2.10" "pydantic-settings>=2.7" \
+        "httpx>=0.28" "numpy>=2.2" "pillow>=11" \
+        "sqlalchemy>=2.0" "chromadb>=0.6" \
+        "langchain>=0.3" "langgraph>=0.2" || warn "Some Python deps failed to install"
+fi
+
+# ─── NOVA Payload ─────────────────────────────────────────────────────────────
+
+log "Installing NOVA source payload into chroot..."
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+mkdir -p "$ROOTFS/opt/nova/src"
+for subdir in nova-core nova-voice nova-screen nova-exec nova-shell; do
+    if [[ -d "$PROJECT_ROOT/$subdir" ]]; then
+        rm -rf "$ROOTFS/opt/nova/src/$subdir"
+        cp -a "$PROJECT_ROOT/$subdir" "$ROOTFS/opt/nova/src/"
+    fi
+done
+for subdir in config scripts docs; do
+    if [[ -d "$PROJECT_ROOT/$subdir" ]]; then
+        rm -rf "$ROOTFS/opt/nova/$subdir"
+        cp -a "$PROJECT_ROOT/$subdir" "$ROOTFS/opt/nova/"
+    fi
+done
+[[ -f "$PROJECT_ROOT/install.sh" ]] && cp -a "$PROJECT_ROOT/install.sh" "$ROOTFS/opt/nova/"
+[[ -f "$PROJECT_ROOT/Makefile" ]] && cp -a "$PROJECT_ROOT/Makefile" "$ROOTFS/opt/nova/"
 
 # ─── System Configuration ─────────────────────────────────────────────────────
 
@@ -160,7 +239,7 @@ cat > "$ROOTFS/etc/hosts" <<'EOF'
 ::1		localhost ip6-localhost ip6-loopback
 EOF
 
-chroot "$ROOTFS" locale-gen en_US.UTF-8
+chroot "$ROOTFS" locale-gen en_US.UTF-8 || true
 cat > "$ROOTFS/etc/default/locale" <<'EOF'
 LANG=en_US.UTF-8
 LC_ALL=en_US.UTF-8
@@ -171,7 +250,7 @@ XKBMODEL="pc105"
 XKBLAYOUT="us"
 EOF
 
-chroot "$ROOTFS" ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
+chroot "$ROOTFS" ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime || true
 
 # Skeleton user config
 for subdir in .config/hypr .nova .config/systemd/user; do
@@ -199,7 +278,7 @@ sudo usermod -aG render,video,audio,plugdev "$USER" 2>/dev/null || true
 
 if ! command -v ollama &>/dev/null; then
     echo "Installing Ollama..."
-    curl -fsSL https://ollama.com/install.sh | sh
+    curl -fsSL https://ollama.com/install.sh | sh || true
 fi
 
 echo "Downloading AI models in the background..."
