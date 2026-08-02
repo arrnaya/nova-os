@@ -50,27 +50,9 @@ class WakeWordDetector:
         resolved_keywords = keywords or self.WAKE_WORDS
         resolved_paths = [str(p) for p in (keyword_paths or []) if p]
 
-        try:
-            if resolved_paths:
-                self.porcupine: pvporcupine.Porcupine = pvporcupine.create(
-                    access_key=access_key,
-                    keyword_paths=resolved_paths,
-                )
-            else:
-                self.porcupine = pvporcupine.create(
-                    access_key=access_key,
-                    keywords=resolved_keywords,
-                )
-        except Exception as exc:
-            logger.error(
-                "Failed to create Porcupine engine with keywords=%s paths=%s: %s",
-                resolved_keywords,
-                resolved_paths,
-                exc,
-            )
-            raise
-
-        self._keywords = resolved_keywords
+        self.porcupine, self._keywords = self._create_porcupine(
+            access_key, resolved_keywords, resolved_paths
+        )
         self._keyword_paths = resolved_paths
 
         self.audio: pyaudio.PyAudio = pyaudio.PyAudio()
@@ -78,10 +60,67 @@ class WakeWordDetector:
 
         logger.info(
             "WakeWordDetector initialized (keywords=%s, sample_rate=%d, frame_length=%d)",
-            resolved_keywords or resolved_paths,
+            self._keywords or self._keyword_paths,
             self.porcupine.sample_rate,
             self.porcupine.frame_length,
         )
+
+    def _create_porcupine(
+        self,
+        access_key: str,
+        keywords: List[str],
+        keyword_paths: List[str],
+    ) -> tuple[pvporcupine.Porcupine, List[str]]:
+        """Create the Porcupine engine, falling back to built-ins if needed.
+
+        Custom wake words like \"hey nova\" are not built-in Porcupine keywords.
+        If the requested keywords fail and no custom ``.ppn`` files were
+        supplied, we log a warning and fall back to the safe built-ins defined
+        in ``WAKE_WORDS``.
+
+        Returns:
+            A tuple of (Porcupine engine, list of keywords actually in use).
+        """
+        try:
+            if keyword_paths:
+                return (
+                    pvporcupine.create(
+                        access_key=access_key,
+                        keyword_paths=keyword_paths,
+                    ),
+                    keywords,
+                )
+            return (
+                pvporcupine.create(
+                    access_key=access_key,
+                    keywords=keywords,
+                ),
+                keywords,
+            )
+        except Exception as exc:
+            if keyword_paths:
+                # Custom keyword files were provided; do not silently fall back.
+                logger.error(
+                    "Failed to create Porcupine engine with keyword_paths=%s: %s",
+                    keyword_paths,
+                    exc,
+                )
+                raise
+
+            logger.warning(
+                "Requested wake words %s are not available as built-in Porcupine keywords "
+                "(custom words require .ppn keyword files). Falling back to %s. Error: %s",
+                keywords,
+                self.WAKE_WORDS,
+                exc,
+            )
+            return (
+                pvporcupine.create(
+                    access_key=access_key,
+                    keywords=self.WAKE_WORDS,
+                ),
+                list(self.WAKE_WORDS),
+            )
 
     def start(self) -> None:
         """Open the microphone input stream.

@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     )
 
     # Service
-    port: int = Field(default=8769, description="FastAPI port for nova-utility")
+    port: int = Field(default=8770, description="FastAPI port for nova-utility")
     host: str = Field(default="127.0.0.1", description="Bind host")
     debug: bool = Field(default=False, description="Debug mode")
 

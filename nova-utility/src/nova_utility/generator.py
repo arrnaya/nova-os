@@ -71,19 +71,6 @@ class GenerationResult:
     def add_warning(self, message: str) -> None:
         """Add a warning message."""
         self.warnings.append(message)
-        """Add an error message."""
-        self.errors.append(message)
-        self.success = False
-        if self.status != GenerationStatus.BLOCKED:
-            self.status = GenerationStatus.FAILED
-        """Add an error message."""
-        self.errors.append(message)
-        self.success = False
-        self.status = GenerationStatus.FAILED
-
-    def add_warning(self, message: str) -> None:
-        """Add a warning message."""
-        self.warnings.append(message)
 
 
 class UtilityGenerator:

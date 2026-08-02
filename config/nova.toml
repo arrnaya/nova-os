@@ -22,6 +22,9 @@ cloud_threshold = "complex"     # When to use cloud: complex | always | never
 require_internet_for_cloud = true
 
 [voice]
+# Custom wake words like ["hey nova", "nova"] require Picovoice custom .ppn keyword
+# files passed via keyword_paths. Built-in Porcupine keywords (e.g. "porcupine",
+# "computer", "jarvis", "alexa") can be used directly without custom files.
 wake_words = ["hey nova", "nova"]
 stt_model = "large-v3"
 tts_voice = "af_nova"

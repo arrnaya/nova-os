@@ -24,16 +24,15 @@ class Settings(BaseSettings):
     voice_port: int = Field(default=8766, description="WebSocket voice port")
     screen_port: int = Field(default=8767, description="Screen service port")
     exec_port: int = Field(default=8768, description="Execution service port")
-    utility_port: int = Field(default=8769, description="Utility generator service port")
-    performance_port: int = Field(default=8770, description="Performance optimizer service port")
+    performance_port: int = Field(default=8769, description="Performance optimizer service port")
+    utility_port: int = Field(default=8770, description="Utility generator service port")
+    upgrade_port: int = Field(default=8771, description="Self-upgrade service port")
 
     # AI backends
     ollama_host: str = Field(default="http://localhost:11434", description="Ollama API host")
     porcupine_key: str = Field(default="", description="Picovoice access key for wake word")
     anthropic_api_key: str = Field(default="", description="Anthropic API key")
 
-    # Paths
-    nova_home: Path = Field(default=Path.home() / ".nova", description="NOVA home directory")
     debug: bool = Field(default=False, description="Debug mode")
 
     # Model names
@@ -75,7 +74,14 @@ class Settings(BaseSettings):
     os_enable_security_checks: bool = Field(default=True, description="Enable security posture monitoring")
     os_enable_hardware_checks: bool = Field(default=True, description="Enable hardware health monitoring")
 
+    # Upgrade / self-update
+    upgrade_channel: str = Field(default="stable", description="Update channel: stable | beta | nightly")
+    upgrade_manifest_url: str = Field(default="https://updates.nova-os.io/manifest.json", description="HTTPS URL to update manifest")
+    upgrade_check_interval_hours: int = Field(default=24, description="Hours between automatic update checks")
+    upgrade_port: int = Field(default=8771, description="Self-upgrade service port (used by upgrade router)")
+
     # Paths
+    nova_home: Path = Field(default=Path.home() / ".nova", description="NOVA home directory")
     models_dir: Path = Field(default=Path("/opt/nova/models"), description="Models directory")
     log_dir: Path = Field(default=Path.home() / ".nova" / "logs", description="Log directory")
 

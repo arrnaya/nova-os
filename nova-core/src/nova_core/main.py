@@ -20,10 +20,12 @@ from .memory.vector_store import VectorMemory
 from .memory.world_model import WorldModel
 from .os_awareness.state import SystemState
 from .security.audit import AuditLog
+from .router.audit import router as audit_router
 from .router.context import router as context_router
 from .router.intent import router as intent_router
 from .router.memory import router as memory_router
 from .router.os_awareness import router as os_awareness_router
+from .router.upgrade import router as upgrade_router
 
 logger = logging.getLogger("nova_core")
 
@@ -75,6 +77,8 @@ app.include_router(intent_router, prefix="", tags=["intent"])
 app.include_router(context_router, prefix="", tags=["context"])
 app.include_router(memory_router, prefix="", tags=["memory"])
 app.include_router(os_awareness_router, prefix="", tags=["os-awareness"])
+app.include_router(audit_router, prefix="", tags=["audit"])
+app.include_router(upgrade_router, prefix="", tags=["upgrade"])
 
 
 async def _handle_intent(data: dict) -> dict:
@@ -127,6 +131,19 @@ async def health():
         "status": "ok",
         "version": "0.1.0",
         "models_loaded": True,
+        "services": {
+            "ollama": settings.ollama_host,
+            "core_port": settings.core_port,
+            "upgrade_port": settings.upgrade_port,
+        },
+        "routers": [
+            "intent",
+            "context",
+            "memory",
+            "os-awareness",
+            "audit",
+            "upgrade",
+        ],
     }
 
 

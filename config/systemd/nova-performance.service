@@ -6,6 +6,7 @@ Wants=nova-core.service
 
 [Service]
 Type=simple
+# Port must match performance.service_port in config/nova.toml (default 8769).
 ExecStart=%h/.local/bin/uv run --package nova-performance python -m uvicorn nova_performance.optimizer_engine:app --host 127.0.0.1 --port 8769
 Restart=on-failure
 RestartSec=5

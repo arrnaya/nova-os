@@ -2531,7 +2531,8 @@ Manages third-party integrations (email, cloud APIs, version control):
 | nova-screen | 8767 | HTTP |
 | nova-exec | 8768 | HTTP |
 | nova-performance | 8769 | HTTP |
-| nova-upgrade | 8770 | HTTP |
+| nova-utility | 8770 | HTTP |
+| nova-upgrade | 8771 | HTTP |
 | ollama | 11434 | HTTP |
 
 *NOVA OS — Security First. Performance Second. Intelligence Always.*

@@ -95,6 +95,8 @@ install_nova_packages() {
         "nova-voice"
         "nova-exec"
         "nova-shell"
+        "nova-utility"
+        "nova-performance"
     )
 
     for service in "${services[@]}"; do
@@ -145,6 +147,9 @@ install_systemd_services() {
         "nova-voice"
         "nova-screen"
         "nova-exec"
+        "nova-utility"
+        "nova-performance"
+        "nova-upgrade"
     )
 
     for service in "${services[@]}"; do
@@ -170,6 +175,9 @@ enable_services() {
         "nova-voice"
         "nova-screen"
         "nova-exec"
+        "nova-utility"
+        "nova-performance"
+        "nova-upgrade"
     )
 
     for service in "${services[@]}"; do
@@ -195,7 +203,7 @@ set -euo pipefail
 
 echo "NOVA OS Service Status"
 echo "═════════════════════════════════════════"
-for service in nova-core nova-voice nova-screen nova-exec; do
+for service in nova-core nova-voice nova-screen nova-exec nova-utility nova-performance nova-upgrade; do
     status=$(systemctl is-active "$service" 2>/dev/null || echo "unknown")
     enabled=$(systemctl is-enabled "$service" 2>/dev/null || echo "unknown")
     printf "  %-15s  active: %-10s  enabled: %s\n" "$service" "$status" "$enabled"
@@ -255,7 +263,7 @@ verify_setup() {
         failed=1
     fi
 
-    for service in nova-core nova-voice nova-screen nova-exec; do
+    for service in nova-core nova-voice nova-screen nova-exec nova-utility nova-performance nova-upgrade; do
         if [[ -f "/etc/systemd/system/${service}.service" ]]; then
             log "  ✓ ${service}.service installed"
         else
@@ -303,7 +311,7 @@ main() {
     log "✓ NOVA OS setup complete."
     log ""
     log "Start services now:"
-    log "  sudo systemctl start nova-core nova-voice nova-screen nova-exec"
+    log "  sudo systemctl start nova-core nova-voice nova-screen nova-exec nova-utility nova-performance nova-upgrade"
     log ""
     log "Check status:"
     log "  nova-status"

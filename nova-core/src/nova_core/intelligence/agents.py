@@ -363,7 +363,7 @@ class UtilityAgent(BaseAgent):
     timers, cron jobs, and desktop entries.
     """
 
-    UTILITY_PORT = 8769
+    UTILITY_PORT = 8770
     TIMEOUT = 60.0
 
     async def execute(self, step: Dict[str, Any]) -> Dict[str, Any]:
@@ -419,9 +419,4 @@ class UtilityAgent(BaseAgent):
                 "description": f"Failed to generate utility: {exc}",
                 "success": False,
             }
-    """General search agent — delegates to BrowserAgent for web search."""
 
-    async def execute(self, step: Dict[str, Any]) -> Dict[str, Any]:
-        query = step.get("query", "")
-        browser = BrowserAgent()
-        return await browser._web_search(query)

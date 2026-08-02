@@ -67,7 +67,10 @@ class VoicePipeline:
             f"ws://localhost:{getattr(settings, 'core_port', 8765)}/ws/voice"
         )
 
-        self.wake_word: WakeWordDetector = WakeWordDetector(access_key=self._porcupine_key)
+        self.wake_word: WakeWordDetector = WakeWordDetector(
+            access_key=self._porcupine_key,
+            keywords=getattr(settings, "wake_words", None),
+        )
         self.stt: SpeechToText = SpeechToText()
         self.tts: TextToSpeech = TextToSpeech()
 
